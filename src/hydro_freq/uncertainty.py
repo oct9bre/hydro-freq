@@ -19,7 +19,8 @@ from hydro_freq._bootstrap import (
     ensure_enough_successes,
     validate_bootstrap_settings,
 )
-from hydro_freq.analysis import reduced_variates, validate_return_periods
+from hydro_freq import distributions
+from hydro_freq.analysis import validate_return_periods
 from hydro_freq.estimation import Fit
 
 METHOD_LABEL = "parametric bootstrap percentile"
@@ -75,8 +76,8 @@ def bootstrap_quantile_intervals(
         raise ValueError("confidence_level must be a finite scalar strictly between 0 and 1.")
 
     periods = np.sort(validate_return_periods(return_periods))
-    reduced_variate = reduced_variates(periods, fit)
-    point_estimates = fit.loc + fit.scale * reduced_variate
+    q = 1.0 - 1.0 / periods
+    point_estimates = distributions.quantiles(q, fit)
 
     refits = bootstrap_refits(fit, n_bootstrap, random_state)
     ensure_enough_successes(
@@ -84,10 +85,7 @@ def bootstrap_quantile_intervals(
     )
 
     quantiles = np.array(
-        [
-            refit.loc + refit.scale * reduced_variate
-            for _, refit in refits.replicates
-        ]
+        [distributions.quantiles(q, refit) for _, refit in refits.replicates]
     )
     tail = (1.0 - float(level)) / 2.0
     lower = np.quantile(quantiles, tail, axis=0)

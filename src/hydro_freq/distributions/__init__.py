@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import ArrayLike
 
-from . import gamma, gev, gumbel, lognormal, normal
+from . import gamma, gev, gumbel, lognormal, lognormal3, logpearson3, normal, pearson3
 
 _FAMILIES: dict[str, Any] = {
     "gumbel": gumbel,
@@ -20,6 +20,9 @@ _FAMILIES: dict[str, Any] = {
     "normal": normal,
     "lognormal": lognormal,
     "gamma": gamma,
+    "pearson3": pearson3,
+    "logpearson3": logpearson3,
+    "lognormal3": lognormal3,
 }
 
 
@@ -93,7 +96,43 @@ def rvs(rng: np.random.Generator, fit: Any, size: int) -> np.ndarray:
         return np.exp(rng.normal(np.log(fit.scale), fit.shape, size=size))
     if family == "gamma":
         return rng.gamma(fit.shape, fit.scale, size=size)
+    if family == "pearson3":
+        return pearson3.rvs(fit.shape, loc=fit.loc, scale=fit.scale,
+                            size=size, random_state=rng)
+    if family == "logpearson3":
+        return logpearson3.rvs(fit.shape, loc=fit.loc, scale=fit.scale,
+                               size=size, random_state=rng)
+    if family == "lognormal3":
+        return lognormal3.rvs(fit.shape, loc=fit.loc, scale=fit.scale,
+                              size=size, random_state=rng)
     raise ValueError(f"Cannot simulate from unknown distribution family {family!r}.")
+
+
+def reduced_variates(q: ArrayLike, fit: Any) -> np.ndarray:
+    """Reduced variates for probabilities ``q`` under a fitted distribution."""
+    q_arr = np.asarray(q, dtype=float)
+    if fit.family in {"gumbel", "gev"}:
+        y = -np.log(q_arr)
+        xi = float(fit.shape)
+        if abs(xi) < 1e-14:
+            return -np.log(y)
+        return (y ** (-xi) - 1.0) / xi
+    quantiles = np.asarray(ppf(q_arr, fit.loc, fit.scale, fit.shape, family=fit.family))
+    if fit.family == "lognormal3":
+        return (np.log(quantiles - fit.loc) - np.log(fit.scale)) / fit.shape
+    if fit.family == "logpearson3":
+        return (np.log10(quantiles) - fit.loc) / fit.scale
+    return (quantiles - fit.loc) / fit.scale
+
+
+def quantiles(q: ArrayLike, fit: Any) -> np.ndarray:
+    """Quantiles for probabilities ``q`` under a fitted distribution."""
+    reduced = reduced_variates(q, fit)
+    if fit.family == "lognormal3":
+        return fit.loc + fit.scale * np.exp(fit.shape * reduced)
+    if fit.family == "logpearson3":
+        return 10.0 ** (fit.loc + fit.scale * reduced)
+    return fit.loc + fit.scale * reduced
 
 
 def available_families() -> list[str]:
@@ -102,6 +141,8 @@ def available_families() -> list[str]:
 
 
 __all__ = [
-    "cdf", "sf", "ppf", "isf", "rvs", "available_families",
-    "gev", "gumbel", "normal", "lognormal", "gamma",
+    "cdf", "sf", "ppf", "isf", "rvs", "reduced_variates", "quantiles",
+    "available_families",
+    "gev", "gumbel", "normal", "lognormal", "gamma", "pearson3",
+    "logpearson3", "lognormal3",
 ]

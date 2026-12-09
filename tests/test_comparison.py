@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from hydro_freq.cli import main
+from hydro_freq.distributions import available_families
 from hydro_freq.comparison import COLUMNS, compare_distributions
 from hydro_freq.data import AMSData
 from hydro_freq.estimation import fit_distribution
@@ -19,9 +20,7 @@ SAMPLE = np.array([120.0, 145.0, 132.0, 167.0, 151.0, 138.0, 190.0, 161.0])
 def test_comparison_covers_every_family() -> None:
     table = compare_distributions(SAMPLE)
     assert list(table.columns) == list(COLUMNS)
-    assert list(table["family"]) == [
-        "gamma", "gev", "gumbel", "lognormal", "normal"
-    ]
+    assert list(table["family"]) == available_families()
     assert np.isfinite(table["ks_statistic"]).all()
     assert np.isfinite(table["ad_statistic"]).all()
     assert (table["ad_statistic"] > 0).all()
@@ -43,7 +42,7 @@ def test_comparison_appears_in_report_and_json() -> None:
         data, fit, distribution_comparison=compare_distributions(SAMPLE)
     )
     payload = report_to_dict(report)
-    assert len(payload["distribution_comparison"]) == 5
+    assert len(payload["distribution_comparison"]) == len(available_families())
     json.dumps(payload, allow_nan=False)
 
 
@@ -55,4 +54,4 @@ def test_cli_compare_json(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
     ])
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
-    assert len(payload["distribution_comparison"]) == 5
+    assert len(payload["distribution_comparison"]) == len(available_families())

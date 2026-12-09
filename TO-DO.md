@@ -86,3 +86,12 @@ stdin via `-`, `-o/--output`, `-q/--quiet`, `--format {text,json,csv}`,
 Added `selection.py` and `hydro-freq select`: ΔAIC/ΔBIC, bootstrap KS/AD
 p-values, GEV shape guidance, long-return quantile comparison and explicit
 caveats. The tool never auto-selects a distribution. Docs and tests updated.
+
+## v7 status — additional families
+
+Added Pearson III (shape = population skewness, tau3 = gamma/6), base-10
+Log-Pearson III (Pearson III on log10 x) and three-parameter Log-Normal (free
+threshold). Each has verified distribution functions and MLE/MoM/L-moment
+estimators. Quantiles and reduced variates now dispatch by family so log
+families use log-space z-scores. Registry-driven `compare`, `select`, `plot`
+and CLI lists extended automatically. Chi-square GOF is still not implemented.

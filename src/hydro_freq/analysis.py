@@ -62,19 +62,8 @@ def reduced_variates(periods: np.ndarray, fit: Fit) -> np.ndarray:
     other families derive the reduced variate from their quantile function.
     Both give ``(quantile - loc) / scale``.
     """
-    exceedance = 1.0 / periods
-    if fit.family in {"gumbel", "gev"}:
-        y = -np.log1p(-exceedance)
-        xi = float(fit.shape)
-        if abs(xi) < ZERO_TOLERANCE:
-            return -np.log(y)
-        return (y ** (-xi) - 1.0) / xi
-    q = 1.0 - exceedance
-    quantiles = np.asarray(
-        distributions.ppf(q, fit.loc, fit.scale, fit.shape, family=fit.family),
-        dtype=float,
-    )
-    return (quantiles - fit.loc) / fit.scale
+    q = 1.0 - 1.0 / periods
+    return distributions.reduced_variates(q, fit)
 
 
 def return_period_table(
@@ -105,7 +94,7 @@ def return_period_table(
     exceedance = 1.0 / periods
     q = 1.0 - exceedance
     reduced = reduced_variates(periods, fit)
-    quantiles = fit.loc + fit.scale * reduced
+    quantiles = distributions.quantiles(q, fit)
 
     if np.any(np.diff(quantiles) < 0.0):
         raise RuntimeError("quantiles are not non-decreasing in return period.")

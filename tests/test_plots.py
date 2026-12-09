@@ -15,6 +15,7 @@ from matplotlib.axes import Axes
 
 from hydro_freq.analysis import return_period_table
 from hydro_freq.cli import main
+from hydro_freq.distributions import available_families
 from hydro_freq.estimation import fit_distribution
 from hydro_freq.plots import (
     plot_distribution_comparison,
@@ -62,12 +63,9 @@ def test_return_period_curve_log_axis_and_band(tmp_path: Path) -> None:
 
 def test_distribution_comparison_overlay(tmp_path: Path) -> None:
     ax = plot_distribution_comparison(SAMPLE, estimator="mle", return_periods=[2, 10, 100])
-    assert len(ax.lines) == 5
+    assert len(ax.lines) == len(available_families())
     labels = {line.get_label() for line in ax.lines}
-    assert labels == {
-        f"{family} (mle)"
-        for family in ("gumbel", "gev", "normal", "lognormal", "gamma")
-    }
+    assert labels == {f"{family} (mle)" for family in available_families()}
     assert ax.get_xscale() == "log"
     save_plot(ax, tmp_path / "comparison.pdf")
 

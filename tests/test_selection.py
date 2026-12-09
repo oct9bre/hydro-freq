@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from hydro_freq.cli import completion_script, main
+from hydro_freq.distributions import available_families
 from hydro_freq.selection import COLUMNS, format_selection, model_selection_report
 
 SAMPLE = np.array([12.0, 15.0, 18.0, 22.0, 27.0, 31.0, 38.0, 45.0, 52.0, 60.0])
@@ -28,9 +29,7 @@ def test_report_structure_and_deltas() -> None:
         return_periods=[10, 100],
     )
     assert list(result.rows.columns) == list(COLUMNS)
-    assert list(result.rows["family"]) == [
-        "gamma", "gev", "gumbel", "lognormal", "normal"
-    ]
+    assert list(result.rows["family"]) == available_families()
     assert result.rows["delta_aic"].min() == pytest.approx(0.0)
     assert result.rows["delta_bic"].min() == pytest.approx(0.0)
     assert np.isfinite(result.rows["longest_quantile"]).all()
@@ -81,7 +80,7 @@ def test_cli_select_text_json_csv_and_help(
         "-T", "10", "100", "-j",
     ]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert len(payload["rows"]) == 5
+    assert len(payload["rows"]) == len(available_families())
     assert payload["settings"]["random_state"] == 4
 
     assert main([

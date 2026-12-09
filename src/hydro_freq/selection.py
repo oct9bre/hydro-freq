@@ -68,6 +68,7 @@ def model_selection_report(
 
     comparison = compare_distributions(x, estimator=estimator)
     rows: list[dict[str, Any]] = []
+    failed_gof: list[str] = []
 
     for family in available_families():
         fit = fit_distribution(x, family, estimator)
@@ -83,11 +84,30 @@ def model_selection_report(
 
         from hydro_freq.diagnostics import goodness_of_fit
 
-        gof = goodness_of_fit(
-            x, fit, n_bootstrap=n_bootstrap, random_state=random_state
-        )
-        ks = gof["ks"]
-        ad = gof["anderson_darling"]
+        try:
+            gof = goodness_of_fit(
+                x, fit, n_bootstrap=n_bootstrap, random_state=random_state
+            )
+            ks = gof["ks"]
+            ad = gof["anderson_darling"]
+            gof_values: dict[str, Any] = {
+                "ks_statistic": ks.statistic_value,
+                "ks_p_value": ks.p_value,
+                "ad_statistic": ad.statistic_value,
+                "ad_p_value": ad.p_value,
+                "n_successful": ks.n_successful,
+                "n_failed": ks.n_failed,
+            }
+        except (ValueError, TypeError, RuntimeError) as exc:
+            failed_gof.append(f"{family}: {exc}")
+            gof_values = {
+                "ks_statistic": None,
+                "ks_p_value": None,
+                "ad_statistic": None,
+                "ad_p_value": None,
+                "n_successful": 0,
+                "n_failed": n_bootstrap,
+            }
         rows.append(
             {
                 "family": family,
@@ -97,15 +117,10 @@ def model_selection_report(
                 "delta_aic": None,
                 "bic": bic,
                 "delta_bic": None,
-                "ks_statistic": ks.statistic_value,
-                "ks_p_value": ks.p_value,
-                "ad_statistic": ad.statistic_value,
-                "ad_p_value": ad.p_value,
+                **gof_values,
                 "shape": fit.shape,
                 "longest_period": longest,
                 "longest_quantile": float(quantile),
-                "n_successful": ks.n_successful,
-                "n_failed": ks.n_failed,
             }
         )
 
@@ -118,6 +133,13 @@ def model_selection_report(
         frame["delta_bic"] = frame["bic"] - best_bic
 
     notes = _build_notes(x.size, estimator, frame, longest)
+    if failed_gof:
+        notes.append(
+            "Bootstrap goodness-of-fit was unavailable for: " + "; ".join(failed_gof)
+        )
+        notes.append(
+            "Those families still appear in the likelihood and quantile comparison."
+        )
     settings = {
         "sample_size": x.size,
         "estimator": estimator,

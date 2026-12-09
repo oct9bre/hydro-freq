@@ -98,11 +98,17 @@ form is an alias for `analyze`. Colour is off unless on a TTY, and never in JSON
 | `distributions/normal.py` | Pure Normal functions. |
 | `distributions/lognormal.py` | Pure Log-Normal functions (`loc = 0`, log-space parameters). |
 | `distributions/gamma.py` | Pure Gamma functions (`loc = 0`, shape and scale). |
+| `distributions/pearson3.py` | Pure Pearson III functions (shape = skewness). |
+| `distributions/logpearson3.py` | Pure base-10 Log-Pearson III functions. |
+| `distributions/lognormal3.py` | Pure three-parameter Log-Normal functions. |
 | `estimation/gumbel.py` | Gumbel MoM, MLE, PWM and the `GumbelFit` result. |
 | `estimation/gev.py` | The three GEV estimators and the `GEVFit` result. |
 | `estimation/normal.py` | Normal MoM/MLE/PWM and `NormalFit`. |
 | `estimation/lognormal.py` | Log-Normal MoM/MLE/PWM in log-space. |
 | `estimation/gamma.py` | Gamma MoM/MLE/PWM and `GammaFit`. |
+| `estimation/pearson3.py` | Pearson III MoM/MLE/PWM and `Pearson3Fit`. |
+| `estimation/logpearson3.py` | Base-10 Log-Pearson III estimators in log space. |
+| `estimation/lognormal3.py` | Three-parameter Log-Normal MoM/MLE/PWM. |
 | `comparison.py` | Fit every family the same way and show likelihood, AIC/BIC and KS/AD side by side. |
 | `selection.py` | Guided model-selection evidence with caveats; never auto-selects a distribution. |
 | `plots.py` | Turn fits/tables into Matplotlib axes; no formulas, no `show()`. |
@@ -234,14 +240,18 @@ p-value is about `0.01`.
 
 ## 7. More than one distribution
 
-Five families are available: Gumbel, GEV, Normal, Log-Normal and Gamma. Every
-fit carries a `family`, `loc`, `scale`, an optional `shape`, and an explicit
-`n_parameters` count (2 for Normal/Log-Normal/Gamma, 3 for GEV). Quantiles,
-simulation and fitted probabilities dispatch on `family`, so `analysis.py` and
-the bootstrap never assume a particular distribution's formula.
+Eight families are available: Gumbel, GEV, Normal, Log-Normal, Log-Normal 3P,
+Gamma, Pearson III and Log-Pearson III. Every fit carries a `family`, `loc`,
+`scale`, an optional `shape`, and an explicit `n_parameters` count (2 for
+Normal/Log-Normal/Gamma, 3 for GEV, Pearson III, Log-Pearson III and Log-Normal
+3P). Quantiles, reduced variates, simulation and fitted probabilities dispatch
+on `family`, so `analysis.py` and the bootstrap never assume a location-scale
+formula.
 
-Log-Normal and Gamma both fix `loc = 0`: their parameters live in a scale and a
-shape, and both reject zero or negative observations explicitly. To see the
+Log-Normal 2P and Gamma fix `loc = 0`. Log-Normal 3P estimates a free threshold
+and requires values above it. Pearson III shape is the population skewness
+(`tau3 = gamma / 6`), and Log-Pearson III fits Pearson III to `log10(x)`.
+All three estimators (MLE, MoM, L-moments) exist for every family. To see the
 families side by side, use `--compare` or `comparison.compare_distributions()`;
 it never chooses a distribution for you, and AIC/BIC appear only for MLE.
 
@@ -288,8 +298,8 @@ with other analysis options is an error, so settings cannot be silently changed.
 | If you change... | Run... |
 |---|---|
 | input rules or CSV loading | `tests/test_data.py` |
-| distribution functions | `tests/test_distributions_gumbel.py`, `tests/test_distributions_gev.py`, `tests/test_distributions_normal.py`, `tests/test_distributions_lognormal.py`, `tests/test_distributions_gamma.py` |
-| estimators | `tests/test_estimation_gumbel.py`, `tests/test_estimation_gev.py`, `tests/test_estimation_normal.py`, `tests/test_estimation_lognormal.py`, `tests/test_estimation_gamma.py` |
+| distribution functions | `tests/test_distributions_*.py` (one file per family) |
+| estimators | `tests/test_estimation_*.py` (one file per family) |
 | family dispatch / fit contract | `tests/test_engine_generalization.py` |
 | distribution comparison | `tests/test_comparison.py` |
 | model-selection guidance | `tests/test_selection.py` |
@@ -303,7 +313,7 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (386 tests at the time of writing).
+The full suite is `python3 -m pytest` (448 tests at the time of writing).
 
 ## 12. What is deliberately absent
 

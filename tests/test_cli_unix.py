@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from hydro_freq.cli import build_parser, completion_script, main
+from hydro_freq.distributions import available_families
 
 SAMPLE = [12.0, 15.0, 18.0, 22.0, 27.0, 31.0, 38.0, 45.0, 52.0, 60.0]
 
@@ -47,7 +48,7 @@ def test_short_and_long_flags_match(tmp_path: Path, capsys: pytest.CaptureFixtur
 
 def test_compare_subcommand(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     payload = _json(["compare", _csv(tmp_path), "-c", "flow", "-e", "mle", "-j"], capsys)
-    assert len(payload["distribution_comparison"]) == 5
+    assert len(payload["distribution_comparison"]) == len(available_families())
 
 
 def test_hyfran_subcommand(capsys: pytest.CaptureFixture[str]) -> None:

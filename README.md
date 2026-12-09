@@ -7,8 +7,10 @@ but no automatic distribution selection, GUI/TUI, GIS, database, or web service.
 A desktop application is a possible future direction, not part of this engine.
 
 Version 1 was Gumbel-only; v2 added GEV (`xi = 0` exactly matches Gumbel); v3
-added Normal, Log-Normal and Gamma plus cross-distribution comparison. All v1
-behaviour and the `gumbel` CLI default are preserved.
+added Normal, Log-Normal and Gamma; v7 added Pearson III, base-10 Log-Pearson
+III and three-parameter Log-Normal. All three estimators (MLE, MoM, L-moments)
+are available for every family. All v1 behaviour and the `gumbel` CLI default
+are preserved.
 
 Production calculations live in importable modules under `src/hydro_freq/`.
 
@@ -57,11 +59,17 @@ Available modules:
 | `distributions/normal.py` | Pure Normal `cdf`, `sf`, `ppf`, `isf` |
 | `distributions/lognormal.py` | Pure Log-Normal functions (`loc=0`, `scale=exp(mu)`, `shape=s`) |
 | `distributions/gamma.py` | Pure Gamma functions (`loc=0`, `shape=a`, `scale=theta`) |
+| `distributions/pearson3.py` | Pure Pearson III functions (`shape = gamma` skewness) |
+| `distributions/logpearson3.py` | Pure base-10 Log-Pearson III functions |
+| `distributions/lognormal3.py` | Pure three-parameter Log-Normal functions (free threshold) |
 | `estimation/gumbel.py` | Gumbel MoM/MLE/PWM and `fit_gumbel` |
 | `estimation/gev.py` | GEV MoM/MLE/PWM and `fit_gev` |
 | `estimation/normal.py` | Normal MoM/MLE/PWM and `fit_normal` |
 | `estimation/lognormal.py` | Log-Normal MoM/MLE/PWM in log-space and `fit_lognormal` |
 | `estimation/gamma.py` | Gamma MoM/MLE/PWM and `fit_gamma` |
+| `estimation/pearson3.py` | Pearson III MoM/MLE/PWM and `fit_pearson3` |
+| `estimation/logpearson3.py` | Log-Pearson III MoM/MLE/PWM in base-10 log space |
+| `estimation/lognormal3.py` | Three-parameter Log-Normal MoM/MLE/PWM |
 | `comparison.py` | Fit every family with the same estimator and compare likelihood/AIC/BIC/KS/AD |
 | `selection.py` | Guided model-selection evidence (ΔAIC, bootstrap GOF, tail notes); never auto-selects |
 | `plots.py` | Frequency curves, return-period plots, comparison overlay and Q-Q plot (matplotlib) |
@@ -146,7 +154,8 @@ PYTHONPATH=src python3 -m hydro_freq.cli --project analysis.json --json
 other analysis option is an error rather than a silent override. Every JSON
 output includes a SHA-256 `fingerprint` of the data, settings and engine version.
 
-`--distribution` accepts `gumbel`, `gev`, `normal`, `lognormal`, `gamma`.
+`--distribution` accepts `gumbel`, `gev`, `normal`, `lognormal`, `lognormal3`,
+`gamma`, `pearson3`, `logpearson3`.
 `--compare` reports all five families fitted with the same estimator; AIC/BIC
 are filled only for MLE.
 
@@ -289,6 +298,24 @@ Conventions:
 * All three estimators are available for every family. Comparisons never pick a
   distribution for you, and p-values/confidence intervals keep their explicit
   seeds and settings.
+
+## Additional distributions (v7)
+
+* **Pearson III**: `shape = gamma` is the population skewness (SciPy's convention
+  is confirmed). Verified relations: `tau3 = gamma / 6` and
+  `lambda2 / sigma = Gamma(alpha + 0.5) / (Gamma(alpha) * sqrt(pi * alpha))`
+  with `alpha = 4 / gamma**2`. `gamma = 0` is the Normal limit.
+* **Log-Pearson III**: base-10 convention. `Y = log10(X)` follows Pearson III;
+  fitted `loc`, `scale`, `shape` are the log-space mean, standard deviation and
+  skewness. Quantiles are `10**Y`. Zero/negative observations are rejected.
+* **Log-Normal 3P**: free threshold `loc = tau`, `scale = exp(mu)`,
+  `shape = sigma`; requires values strictly above the threshold. MoM, MLE and
+  PWM use verified shifted-lognormal moment/L-moment relations.
+* Quantile and reduced-variate computation dispatch by family, so log families
+  use log-space z-scores instead of `(quantile - loc) / scale`.
+* `compare`, `select`, `plot` and CLI choices extend automatically via the
+  distribution registry. With eight families and bootstrap GOF, `select` can be
+  slow — use `-n 300` for exploration.
 
 ## Choosing a distribution
 
