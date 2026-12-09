@@ -63,6 +63,7 @@ Available modules:
 | `estimation/lognormal.py` | Log-Normal MoM/MLE/PWM in log-space and `fit_lognormal` |
 | `estimation/gamma.py` | Gamma MoM/MLE/PWM and `fit_gamma` |
 | `comparison.py` | Fit every family with the same estimator and compare likelihood/AIC/BIC/KS/AD |
+| `selection.py` | Guided model-selection evidence (ΔAIC, bootstrap GOF, tail notes); never auto-selects |
 | `plots.py` | Frequency curves, return-period plots, comparison overlay and Q-Q plot (matplotlib) |
 | `project.py` | Year-aware datasets, analysis configs, versioned JSON projects, fingerprints |
 | `compare.py` | Structured comparison with a recorded reference (e.g. HYFRAN) |
@@ -183,6 +184,7 @@ form remains a valid alias for `analyze`:
 ```bash
 hydro-freq analyze data.csv -c flow -d gev -e mle -T 10 100 -j
 hydro-freq compare data.csv -c flow -e mle -j
+hydro-freq select data.csv -c flow -e mle -n 1000 -s 0 -T 10 50 100 -j
 hydro-freq hyfran -j
 hydro-freq project show analysis.json -j
 hydro-freq project run analysis.json -j
@@ -287,6 +289,20 @@ Conventions:
 * All three estimators are available for every family. Comparisons never pick a
   distribution for you, and p-values/confidence intervals keep their explicit
   seeds and settings.
+
+## Choosing a distribution
+
+Use `hydro-freq select …` for a **guided report**, not an automatic decision. It
+compares all families fitted by the same estimator, reports ΔAIC/ΔBIC,
+bootstrap-calibrated KS/AD p-values, the GEV shape and long-return quantiles,
+and prints explicit caveats (ΔAIC < 2 ≈ tied; AD emphasises tails; high p ≠
+proof; AIC/BIC only comparable under MLE; small-sample warning). The tool never
+picks a model for you.
+
+In short: prefer the distribution required by local practice unless the data
+clearly supports another; fit all candidates by MLE on the same sample; judge
+tail agreement at the return periods you actually design for; prefer the
+simpler model when GEV's ξ ≈ 0 or the sample is short.
 
 ## HYFRAN compatibility
 

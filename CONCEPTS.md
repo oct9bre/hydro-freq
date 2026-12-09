@@ -104,6 +104,7 @@ form is an alias for `analyze`. Colour is off unless on a TTY, and never in JSON
 | `estimation/lognormal.py` | Log-Normal MoM/MLE/PWM in log-space. |
 | `estimation/gamma.py` | Gamma MoM/MLE/PWM and `GammaFit`. |
 | `comparison.py` | Fit every family the same way and show likelihood, AIC/BIC and KS/AD side by side. |
+| `selection.py` | Guided model-selection evidence with caveats; never auto-selects a distribution. |
 | `plots.py` | Turn fits/tables into Matplotlib axes; no formulas, no `show()`. |
 | `project.py` | Year-aware datasets, stored analysis settings, JSON save/load and fingerprints. |
 | `analysis.py` | Return-period tables and fitted probabilities for observed values. |
@@ -244,7 +245,17 @@ shape, and both reject zero or negative observations explicitly. To see the
 families side by side, use `--compare` or `comparison.compare_distributions()`;
 it never chooses a distribution for you, and AIC/BIC appear only for MLE.
 
-## 8. Reproducible projects
+## 8. Choosing a distribution
+
+`hydro-freq select ...` does not decide for you. It fits every family with the
+same estimator, shows ΔAIC/ΔBIC, bootstrap-calibrated KS/AD p-values, the GEV
+shape and long-return quantiles, then lists caveats: ΔAIC < 2 means essentially
+tied, AD emphasises the tails, a high p-value is not proof, information criteria
+are only comparable under MLE on the same sample, and small samples cannot
+discriminate well. Hydrological practice and the return periods you design for
+matter at least as much as the ranking.
+
+## 9. Reproducible projects
 
 `project.py` adds a layer above the statistics: a `HydrologicalDataset` keeps
 years, values and metadata; an `AnalysisConfig` records every setting that
@@ -257,7 +268,7 @@ tells you whether two analyses really used identical inputs. The CLI exposes
 this with `--year-column`, `--save-project` and `--project`; using `--project`
 with other analysis options is an error, so settings cannot be silently changed.
 
-## 9. Common confusions
+## 10. Common confusions
 
 - **`u`/`alpha` vs `loc`/`scale`** — same quantities, different names. We use
   `loc`/`scale` everywhere.
@@ -272,7 +283,7 @@ with other analysis options is an error, so settings cannot be silently changed.
   v2 added GEV. They share constants and validators via `constants.py` and
   `distributions/base.py`, but the estimators stay separate and explicit.
 
-## 10. Where to look when changing something
+## 11. Where to look when changing something
 
 | If you change... | Run... |
 |---|---|
@@ -281,6 +292,7 @@ with other analysis options is an error, so settings cannot be silently changed.
 | estimators | `tests/test_estimation_gumbel.py`, `tests/test_estimation_gev.py`, `tests/test_estimation_normal.py`, `tests/test_estimation_lognormal.py`, `tests/test_estimation_gamma.py` |
 | family dispatch / fit contract | `tests/test_engine_generalization.py` |
 | distribution comparison | `tests/test_comparison.py` |
+| model-selection guidance | `tests/test_selection.py` |
 | plots | `tests/test_plots.py` |
 | projects/reproducibility | `tests/test_project.py` |
 | return periods | `tests/test_analysis.py`, `tests/test_gev_integration.py` |
@@ -291,9 +303,9 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (381 tests at the time of writing).
+The full suite is `python3 -m pytest` (386 tests at the time of writing).
 
-## 11. What is deliberately absent
+## 12. What is deliberately absent
 
 Chi-square goodness-of-fit, GUI/TUI, GIS, database or web features, HYFRAN
 project-file import, and automatic distribution selection. Plots are available

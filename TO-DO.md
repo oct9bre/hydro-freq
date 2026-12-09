@@ -80,3 +80,9 @@ Added POSIX conventions: short aliases, optional subcommands (`analyze`,
 stdin via `-`, `-o/--output`, `-q/--quiet`, `--format {text,json,csv}`,
 `--explain`, `--version`, shell completion, TTY-only colour honouring
 `NO_COLOR`, and exit codes 0/1/2. No GUI was added.
+
+## v6 status — guided model selection
+
+Added `selection.py` and `hydro-freq select`: ΔAIC/ΔBIC, bootstrap KS/AD
+p-values, GEV shape guidance, long-return quantile comparison and explicit
+caveats. The tool never auto-selects a distribution. Docs and tests updated.

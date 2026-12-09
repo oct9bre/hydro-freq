@@ -37,9 +37,10 @@ from hydro_freq.project import (
     save_project,
 )
 from hydro_freq.report import format_report_text, report_to_dict
+from hydro_freq.selection import format_selection, model_selection_report
 
 VERSION = "hydro-freq 0.1.0"
-SUBCOMMANDS = ("analyze", "compare", "hyfran", "project", "plot")
+SUBCOMMANDS = ("analyze", "compare", "hyfran", "project", "plot", "select")
 COLOR_CHOICES = ("auto", "always", "never")
 FORMAT_CHOICES = ("text", "json", "csv")
 PLOT_KINDS = ("frequency", "return-period", "comparison", "qq")
@@ -202,6 +203,16 @@ def build_parser() -> argparse.ArgumentParser:
     _add_io_flags(plot)
     _add_analysis_flags(plot, include_compare=False, include_diagnostics=False)
     _add_plot_flags(plot)
+
+    select = subcommands.add_parser(
+        "select", help="Report evidence for choosing a distribution"
+    )
+    _add_io_flags(select)
+    _add_compare_flags(select)
+    select.add_argument(
+        "-n", "--bootstrap", type=int, default=1000, help="Bootstrap replicates"
+    )
+    select.add_argument("-s", "--seed", type=int, default=0, help="Random seed")
     return parser
 
 
@@ -457,13 +468,44 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
             return 0
         args = parser.parse_args([command, *tokens])
-        if command in ("analyze", "compare", "plot") and args.csv is None and args.project is None:
+        if command in ("analyze", "compare", "plot", "select") and args.csv is None and args.project is None:
             parser.error("provide a CSV path, '-' for stdin, or --project")
 
         if command == "hyfran":
             reference = json.loads(args.reference.read_text(encoding="utf-8"))
             result = compare_hyfran_reference(reference, estimator=args.estimator)
             text = json.dumps(result, indent=2) if args.json or args.format == "json" else format_comparison(result)
+            _emit(text, args)
+            return 0
+
+        if command == "select":
+            if args.project:
+                project = load_project(args.project)
+                values = project.dataset.values
+                estimator = project.config.estimator
+                periods: Sequence[float] | None = project.config.return_periods
+                replicates = project.config.n_bootstrap
+                seed = project.config.random_state
+            else:
+                project = _project_from_csv(args)
+                values = project.dataset.values
+                estimator = args.estimator
+                periods = args.return_periods
+                replicates = args.bootstrap
+                seed = args.seed
+            selection = model_selection_report(
+                values,
+                estimator=estimator,
+                n_bootstrap=replicates,
+                random_state=seed,
+                return_periods=periods,
+            )
+            if args.json:
+                text = json.dumps(selection.to_dict(), indent=2, sort_keys=True)
+            elif args.format == "csv":
+                text = selection.rows.to_csv(index=False).rstrip("\n")
+            else:
+                text = format_selection(selection)
             _emit(text, args)
             return 0
 

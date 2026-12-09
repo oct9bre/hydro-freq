@@ -208,10 +208,30 @@ lognormal    mle             2  0.000000 28.202291 0.515214      -40.951693     
    normal    mle             2 32.000000 15.491933 0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191
 ```
 
-Lower AIC/BIC is better, but ** AIC/BIC are comparable only when every model
+Lower AIC/BIC is better, but **AIC/BIC are comparable only when every model
 was fitted by MLE on the same sample**. With ten observations the differences
 are tiny; do not read too much into ranking. KS and AD show how far each fitted
 curve sits from the data — here all are similar.
+
+### Choosing a model (guided, not automatic)
+
+```bash
+python3 -m hydro_freq.cli select tutorial.csv -c flow -e mle \
+    -n 300 -s 7 -T 10 50 100
+```
+
+This prints ΔAIC/ΔBIC, bootstrap-calibrated KS/AD p-values, the GEV shape and
+long-return quantiles, plus explicit caveats. It **does not pick a model**.
+A sensible decision process:
+
+1. Follow local hydrological practice unless the data clearly says otherwise.
+2. Compare only MLE fits on the same sample.
+3. ΔAIC < 2 means essentially tied; > 10 is strong evidence.
+4. Trust Anderson–Darling over KS for tail behaviour, but remember a high
+   p-value is "no evidence against", not proof.
+5. Prefer the simpler model when GEV ξ ≈ 0 or the record is short.
+6. Decide using the return periods you actually design for, and record the
+   choice and its settings in a saved project.
 
 ## 7. Check the fit properly
 
@@ -406,5 +426,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 381 automated tests covering every
+Run `python3 -m pytest` at any time: there are 386 automated tests covering every
 module used above.
