@@ -1,0 +1,194 @@
+"""Tests for reproducible projects (P1-P4)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from hydro_freq.analysis import return_period_table
+from hydro_freq.cli import main
+from hydro_freq.data import AMSData
+from hydro_freq.estimation import fit_distribution
+from hydro_freq.project import (
+    SCHEMA_VERSION,
+    AnalysisConfig,
+    HydrologicalDataset,
+    Project,
+    load_dataset_csv,
+    load_project,
+    run_project,
+    save_project,
+)
+
+VALUES = np.array([12.0, 15.0, 18.0, 22.0, 27.0, 31.0, 38.0, 45.0, 52.0, 60.0])
+YEARS = np.arange(2015, 2025)
+
+
+def _dataset() -> HydrologicalDataset:
+    return HydrologicalDataset(
+        years=YEARS, values=VALUES, name="Test", units="mm",
+        imported_count=10, active_count=10,
+    )
+
+
+def _config(**changes: object) -> AnalysisConfig:
+    settings: dict[str, object] = {
+        "family": "gumbel",
+        "estimator": "mom",
+        "return_periods": (2.0, 10.0, 100.0),
+        "n_bootstrap": 100,
+        "random_state": 7,
+    }
+    settings.update(changes)
+    return AnalysisConfig(**settings)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("years", "error"),
+    [
+        ([1, 2, 3], ValueError),
+        ([1, 1, 2, 3, 4, 5, 6, 7, 8, 9], ValueError),
+        (np.arange(2025, 2015, -1), ValueError),
+        (np.arange(10, dtype=float), TypeError),
+    ],
+)
+def test_dataset_rejects_bad_years(years: object, error: type[Exception]) -> None:
+    with pytest.raises(error):
+        HydrologicalDataset(years=years, values=VALUES, active_count=10, imported_count=10)
+
+
+def test_dataset_from_ams_data_and_roundtrip() -> None:
+    ams = AMSData(values=VALUES, name="A", units="mm", imported_count=10, active_count=10)
+    dataset = HydrologicalDataset.from_ams_data(ams)
+    assert dataset.years_provided is False
+    np.testing.assert_array_equal(dataset.years, np.arange(1, 11))
+    assert dataset.to_ams_data().name == "A"
+    assert dataset.excluded_count == 0
+    restored = HydrologicalDataset.from_dict(dataset.to_dict())
+    np.testing.assert_array_equal(restored.years, dataset.years)
+    np.testing.assert_array_equal(restored.values, dataset.values)
+    assert restored.name == dataset.name
+
+
+def test_load_dataset_csv_with_inclusion(tmp_path: Path) -> None:
+    path = tmp_path / "series.csv"
+    path.write_text(
+        "year,flow,active\n"
+        "2015,12,True\n2016,15,False\n2017,18,True\n2018,22,True\n"
+        "2019,27,True\n2020,31,False\n2021,38,True\n2022,45,True\n"
+        "2023,52,True\n2024,60,True\n",
+        encoding="utf-8",
+    )
+    dataset = load_dataset_csv(
+        path, year_column="year", value_column="flow", inclusion_column="active"
+    )
+    assert dataset.imported_count == 10
+    assert dataset.active_count == 8
+    np.testing.assert_array_equal(dataset.years, [2015, 2017, 2018, 2019, 2021, 2022, 2023, 2024])
+    with pytest.raises(ValueError, match="must differ"):
+        load_dataset_csv(path, year_column="flow", value_column="flow")
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"family": "chi"},
+        {"estimator": "gev"},
+        {"return_periods": (1.0, 10.0)},
+        {"plotting_position": "hyfran"},
+        {"confidence_level": 1.0},
+        {"n_bootstrap": 5},
+        {"random_state": None},
+        {"diagnostics": "yes"},
+    ],
+)
+def test_config_validates_settings(changes: dict[str, object]) -> None:
+    with pytest.raises((ValueError, TypeError)):
+        AnalysisConfig(**{**_config().to_dict(), **changes})  # type: ignore[arg-type]
+
+
+def test_config_dict_roundtrip_and_backward_compatibility() -> None:
+    config = _config(intervals=True, compare=True)
+    assert AnalysisConfig.from_dict(config.to_dict()) == config
+    payload = config.to_dict()
+    payload.pop("compare")
+    assert AnalysisConfig.from_dict(payload).compare is False
+
+
+def test_project_fingerprint_and_roundtrip(tmp_path: Path) -> None:
+    project = Project(dataset=_dataset(), config=_config())
+    same = Project(dataset=_dataset(), config=_config())
+    assert project.schema_version == SCHEMA_VERSION
+    assert project.fingerprint() == same.fingerprint()
+    changed = Project(dataset=_dataset(), config=_config(estimator="mle"))
+    assert project.fingerprint() != changed.fingerprint()
+
+    target = tmp_path / "project.json"
+    save_project(project, target)
+    loaded = load_project(target)
+    assert loaded.to_dict() == project.to_dict()
+    assert loaded.fingerprint() == project.fingerprint()
+    assert "notes" in json.loads(target.read_text(encoding="utf-8"))
+
+
+def test_project_rejects_unknown_keys_and_schema() -> None:
+    project = Project(dataset=_dataset(), config=_config())
+    payload = project.to_dict()
+    payload["surprise"] = 1
+    with pytest.raises(ValueError, match="Unknown project keys"):
+        Project.from_dict(payload)
+    with pytest.raises(ValueError, match="schema version"):
+        Project(dataset=_dataset(), config=_config(), schema_version=99)
+
+
+def test_run_project_uses_stored_settings() -> None:
+    config = _config(estimator="mle", diagnostics=True, intervals=True, compare=True)
+    project = Project(dataset=_dataset(), config=config)
+    result = run_project(project)
+    direct = fit_distribution(VALUES, "gumbel", "mle")
+    np.testing.assert_allclose(
+        result.report.return_periods["quantile"].to_numpy(),
+        return_period_table(direct, config.return_periods)["quantile"].to_numpy(),
+        rtol=1e-12,
+    )
+    assert result.report.diagnostics is not None
+    assert result.report.quantile_intervals is not None
+    assert result.report.distribution_comparison is not None
+    assert result.fingerprint == project.fingerprint()
+
+
+def test_cli_save_and_run_project(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    csv = tmp_path / "series.csv"
+    csv.write_text("year,flow\n" + "\n".join(
+        f"{y},{v}" for y, v in zip(YEARS, VALUES)
+    ) + "\n", encoding="utf-8")
+    saved = tmp_path / "project.json"
+    code = main([
+        str(csv), "--year-column", "year", "--value-column", "flow",
+        "--estimator", "mle", "--return-periods", "10", "100",
+        "--save-project", str(saved), "--json",
+    ])
+    assert code == 0
+    first = json.loads(capsys.readouterr().out)
+    assert first["project"]["config"]["estimator"] == "mle"
+    assert first["project"]["config"]["return_periods"] == [10.0, 100.0]
+
+    code = main(["--project", str(saved), "--json"])
+    assert code == 0
+    second = json.loads(capsys.readouterr().out)
+    assert second["project"]["fingerprint"] == first["project"]["fingerprint"]
+    assert len(second["return_periods"]) == 2
+
+
+def test_cli_project_rejects_conflicting_options(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    saved = tmp_path / "project.json"
+    save_project(Project(dataset=_dataset(), config=_config()), saved)
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--project", str(saved), "--estimator", "mle"])
+    assert excinfo.value.code == 2
+    assert "analysis options are not allowed" in capsys.readouterr().err

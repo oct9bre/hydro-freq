@@ -1,0 +1,410 @@
+# Hydro-Freq tutorial
+
+A hands-on walkthrough from a raw CSV to a complete, reproducible flood-frequency
+analysis. Every command and code snippet below was executed; the outputs shown are
+real. For the *why* behind the numbers, read [`CONCEPTS.md`](CONCEPTS.md) afterwards.
+
+## 1. Before you start
+
+You need Python 3.10+ with NumPy, SciPy, Pandas and Matplotlib. No virtual
+environment is required.
+
+```bash
+cd /path/to/Hydro-Freq
+python3 -c "import numpy, scipy, pandas, matplotlib; print('libraries OK')"
+libraries OK
+
+python3 -m hydro_freq.cli --help | head -3
+usage: hydro-freq [-h] [--value-column VALUE_COLUMN] ...
+```
+
+Optional: install the package so the short commands work from any directory:
+
+```bash
+python3 -m pip install -e . --no-deps
+hydro-freq --help
+```
+
+When running from the repository without installing, use
+`python3 -m hydro_freq.cli ...`; with the package installed, use
+`hydro-freq ...`. Both are equivalent.
+
+The CLI is Unix-style: stdout is data, stderr is diagnostics, and exit codes are
+0 (success), 1 (data/runtime error) and 2 (usage error). Short flags match long
+ones: `-c` value column, `-d` distribution, `-e` estimator, `-T` return periods,
+`-n` replicates, `-s` seed, `-j` JSON, `-o` output file, `-q` quiet. Optional
+subcommands like `hydro-freq analyze|compare|hyfran|project|plot` are available;
+the command form used in this tutorial remains valid as an alias for `analyze`.
+`hydro-freq --print-completion bash` prints a completion script.
+
+## 2. Make a sample dataset
+
+Create `tutorial.csv` with ten annual maximum flows (mm). It deliberately has
+**two numeric columns**, so you must say which one is the observations:
+
+```csv
+year,flow
+2015,12
+2016,15
+2017,18
+2018,22
+2019,27
+2020,31
+2021,38
+2022,45
+2023,52
+2024,60
+```
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow --estimator mom \
+    --return-periods 2 10 100
+```
+
+Rules worth remembering:
+
+- A value column is required unless the file has exactly one numeric column.
+- An inclusion column (`--inclusion-column`) must be named explicitly; nothing
+  is excluded by inference.
+- Blank lines and non-finite values raise an error; they are never dropped.
+- At least three observations are required.
+
+## 3. Your first analysis
+
+Run the Gumbel method-of-moments fit and read the output:
+
+```text
+Dataset: tutorial (active=10, imported=10, excluded=0)
+Distribution: gumbel
+Estimator: mom
+loc: 24.6506619   scale: 12.73239545   shape: 0
+sample size: 10
+log_likelihood_at_estimate (not maximised): -41.13642623
+
+Return periods:
+ return_period_years  non_exceedance_probability  reduced_variate  quantile
+                 2.0                        0.50         0.366513 29.317249
+                10.0                        0.90         2.250367 53.303229
+               100.0                        0.99         4.600149 83.221581
+```
+
+How to read it:
+
+- `loc` and `scale` are the fitted distribution parameters (HYFRAN may call
+  them `u` and `alpha`). `shape = 0` means Gumbel.
+- `q = 1 − 1/T`: a 10-year event has `q = 0.90`, i.e. a 10% exceedance chance
+  in any one year.
+- `quantile` is the estimated event size: about **53.3 mm** for T = 10 and
+  **83.2 mm** for T = 100.
+- The warning is important: MoM did not maximise the likelihood, so AIC/BIC are
+  omitted and the reported likelihood is only *evaluated at the estimate*.
+
+Prefer machine-readable output? Add `--json`:
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow --estimator mom \
+    --return-periods 2 10 100 --json
+```
+
+The stdout is a single valid JSON document (no progress text):
+
+```json
+{
+  "dataset": {
+    "active_count": 10, "imported_count": 10, "excluded_count": 0,
+    "name": "tutorial", "value_column": "flow"
+  },
+  "fit": {
+    "converged": null, "distribution": "gumbel", "loc": 24.650661872975374,
+    "method": "mom", "scale": 12.732395446195762, "shape": 0.0,
+    "sample_size": 10, "log_likelihood": null,
+    "log_likelihood_at_estimate": -41.1364262283654
+  },
+  "information_criteria": {
+    "aic": null, "bic": null, "k": null,
+    "note": "Parameters were not fitted by maximum likelihood, so AIC/BIC are not reported. ..."
+  },
+  "return_periods": [
+    {"non_exceedance_probability": 0.5, "quantile": 29.317249, "return_period_years": 2.0},
+    {"non_exceedance_probability": 0.9, "quantile": 53.303229, "return_period_years": 10.0},
+    {"non_exceedance_probability": 0.99, "quantile": 83.221581, "return_period_years": 100.0}
+  ],
+  "warnings": ["MOM parameters do not maximise the likelihood; ..."]
+}
+```
+
+## 4. Try the three estimators
+
+Same sample, same return periods, different recipes for guessing the parameters:
+
+| `--estimator` | `loc` | `scale` | `X₁₀₀` | Note |
+|---|---:|---:|---:|---|
+| `mom` | 24.651 | 12.732 | 83.22 | sample std with `ddof=1` |
+| `mle` | 24.637 | 12.453 | 81.92 | converged; AIC 86.26, BIC 86.87 |
+| `pwm` | 23.876 | 14.074 | 88.62 | L-moments; often more stable for skew |
+
+Example command:
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow --estimator mle \
+    --return-periods 2 10 100
+```
+
+MLE reports a maximised log-likelihood of −41.1325 and information criteria;
+MoM and PWM report `log_likelihood_at_estimate` instead. Never treat those as
+maximised values, and never let the tool pick an estimator for you.
+
+## 5. Try the other distributions
+
+`--distribution` accepts `gumbel`, `gev`, `normal`, `lognormal` and `gamma`.
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --distribution gev --estimator mle --return-periods 2 10 100
+```
+
+Output (key lines):
+
+```text
+Distribution: gev
+Estimator: mle
+loc: 24.36015379   scale: 12.20988838   shape: 0.04170817553
+AIC: 88.25748615   BIC: 89.16524143
+...
+ 100.0  0.99  5.071081  86.277487
+```
+
+GEV adds a shape `xi`. Here `xi ≈ 0.042`, close to Gumbel's zero, so the
+100-year estimate (86.3 mm) is only slightly larger than Gumbel MLE's 81.9 mm.
+A larger positive `xi` would produce a heavier tail and much larger long-return
+estimates. Remember: SciPy's `genextreme` uses `c = −xi`.
+
+Log-Normal (same command with `--distribution lognormal`):
+
+```text
+loc: 0   scale: 28.20229073   shape: 0.5152142294
+ 100.0  0.99  3.315364  93.500869
+```
+
+Here `loc = 0` is a fixed threshold, `scale = exp(mu)` and `shape = s` are the
+mean and standard deviation of `log(x)`. Log-Normal and Gamma reject zero or
+negative observations — use them only for strictly positive data.
+
+## 6. Compare distributions
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow --compare --estimator mle
+```
+
+The table is appended to the normal report:
+
+```text
+Distribution comparison (AIC/BIC only when the estimator is MLE):
+   family method  n_parameters       loc     scale    shape  log_likelihood likelihood_label       aic       bic  ks_statistic  ad_statistic
+    gamma    mle             2  0.000000  7.772463 4.117100      -40.910932        maximised 85.821864 86.427034      0.114257      0.184152
+      gev    mle             3 24.360154 12.209888 0.041708      -41.128743        maximised 88.257486 89.165241      0.122632      0.202466
+   gumbel    mle             2 24.636922 12.453431 0.000000      -41.132451        maximised 86.264902 86.870072      0.122896      0.207438
+lognormal    mle             2  0.000000 28.202291 0.515214      -40.951693        maximised 85.903385 86.508555      0.118623      0.188350
+   normal    mle             2 32.000000 15.491933 0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191
+```
+
+Lower AIC/BIC is better, but ** AIC/BIC are comparable only when every model
+was fitted by MLE on the same sample**. With ten observations the differences
+are tiny; do not read too much into ranking. KS and AD show how far each fitted
+curve sits from the data — here all are similar.
+
+## 7. Check the fit properly
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --diagnostics --bootstrap 300 --seed 7
+```
+
+```text
+Goodness of fit (bootstrap-calibrated):
+  ks: statistic=0.116888, p=0.983389 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom)
+  anderson_darling: statistic=0.191065, p=0.906977 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom)
+```
+
+The high p-values mean the observed distance is *smaller* than almost all
+distances from 300 simulated histories — no evidence against the fit. They are
+**not** naive `scipy.stats.kstest` p-values: each replicate is simulated from
+the fitted Gumbel, refitted with the same estimator, and compared. The seed and
+replicate count are printed so you can reproduce the result exactly.
+
+## 8. Quantify uncertainty
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --intervals --return-periods 10 100 --confidence-level 0.9 \
+    --bootstrap 300 --seed 7
+```
+
+```text
+Quantile intervals (parametric bootstrap percentile, 90%, refit=mom, bootstrap n=300, successful=300, failed=0, seed=7):
+ return_period_years  quantile     lower      upper
+                10.0 53.303229 38.350460  69.138512
+               100.0 83.221581 54.938673 112.295524
+```
+
+Read it as: the 10-year estimate is 53.3 mm, with a 90% bootstrap percentile
+interval of 38.4–69.1 mm. All 300 refits succeeded. If fewer than 90% succeed,
+the analysis raises an error instead of reporting an unreliable interval.
+
+## 9. Make plots
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --plot tutorial_frequency.png --plot-kind frequency
+
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --plot tutorial_return.svg --plot-kind return-period --intervals --bootstrap 300 --seed 7
+
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --plot tutorial_compare.png --plot-kind comparison --estimator mle
+
+python3 -m hydro_freq.cli tutorial.csv --value-column flow \
+    --plot tutorial_qq.png --plot-kind qq
+```
+
+- **frequency**: empirical points + fitted curve on a probability axis.
+- **return-period**: fitted quantiles vs T (log axis), with a band if intervals were requested.
+- **comparison**: all five fitted curves overlaid.
+- **qq**: fitted theoretical quantiles vs observed values; points near the dashed line mean a good fit.
+
+Supported suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never
+calls `show()` and does not add anything to stdout.
+
+## 10. The same workflow in Python
+
+```python
+import numpy as np
+from hydro_freq.estimation import fit_distribution
+from hydro_freq.analysis import return_period_table
+from hydro_freq.comparison import compare_distributions
+from hydro_freq.diagnostics import goodness_of_fit
+from hydro_freq.uncertainty import bootstrap_quantile_intervals
+from hydro_freq.plots import plot_frequency_curve, save_plot
+
+ams = np.array([12.0, 15.0, 18.0, 22.0, 27.0,
+                31.0, 38.0, 45.0, 52.0, 60.0])
+
+fit = fit_distribution(ams, "gumbel", "mom")
+print(f"fit: family={fit.family} method={fit.method} "
+      f"loc={fit.loc:.4f} scale={fit.scale:.4f}")
+print(return_period_table(fit, [2, 10, 100]).to_string(index=False))
+```
+
+```text
+fit: family=gumbel method=mom loc=24.6507 scale=12.7324
+ return_period_years  non_exceedance_probability  reduced_variate  quantile
+                 2.0                        0.50         0.366513 29.317249
+                10.0                        0.90         2.250367 53.303229
+               100.0                        0.99         4.600149 83.221581
+```
+
+```python
+print(compare_distributions(ams, estimator="mle")[["family", "aic", "ks_statistic"]].to_string(index=False))
+
+gof = goodness_of_fit(ams, fit, n_bootstrap=300, random_state=7)
+for name, result in gof.items():
+    print(name, round(result.statistic_value, 6), round(result.p_value, 6),
+          result.n_successful, result.n_failed)
+
+ci = bootstrap_quantile_intervals(
+    fit, [10, 100], confidence_level=0.9, n_bootstrap=300, random_state=7
+)
+print("lower", np.round(ci.lower, 3), "upper", np.round(ci.upper, 3))
+
+save_plot(plot_frequency_curve(ams, fit), "tutorial_python_plot.png")
+```
+
+```text
+   family       aic  ks_statistic
+    gamma 85.821864      0.114257
+      gev 88.257486      0.122632
+   gumbel 86.264902      0.122896
+lognormal 85.903385      0.118623
+   normal 87.185160      0.140697
+ks 0.116888 0.983389 300 0
+anderson_darling 0.191065 0.906977 300 0
+lower [38.35  54.939] upper [ 69.139 112.296]
+```
+
+## 11. Reproducibility checklist
+
+Record these with every analysis you share:
+
+- the exact AMS values (and imported/active counts if a CSV was used),
+- distribution family and estimator name,
+- return periods requested,
+- plotting-position formula if empirical positions were reported,
+- bootstrap replicate count, random seed, confidence level,
+- successful/failed replicate counts,
+- package version (`python3 -c "import importlib.metadata as m; print(m.version('hydro-freq'))"`).
+
+Randomised results are identical only when the sample, estimator, settings and
+seed are identical.
+
+Instead of recording those by hand, save a project. The CLI JSON output contains
+a `fingerprint` (SHA-256 of the data, settings and engine version):
+
+```bash
+python3 -m hydro_freq.cli tutorial.csv --year-column year --value-column flow \
+    --estimator mle --return-periods 10 100 --bootstrap 300 --seed 7 \
+    --save-project tutorial_project.json --json
+```
+
+```json
+"project": {
+  "config": {
+    "confidence_level": 0.95, "diagnostics": false, "intervals": false,
+    "family": "gumbel", "estimator": "mle", "n_bootstrap": 300,
+    "plotting_position": null, "random_state": 7,
+    "return_periods": [10.0, 100.0]
+  },
+  "engine_version": "0.1.0",
+  "fingerprint": "…",
+  "schema_version": 1
+}
+```
+
+Rerun the exact same analysis later with:
+
+```bash
+python3 -m hydro_freq.cli --project tutorial_project.json --json
+```
+
+Adding another analysis option (for example `--estimator mom`) is rejected, so
+settings cannot be changed silently. In Python:
+
+```python
+from hydro_freq.project import load_project, run_project
+
+project = load_project("tutorial_project.json")
+result = run_project(project)
+print(result.fingerprint)
+```
+
+## 12. Troubleshooting
+
+| Symptom | Cause / fix |
+|---|---|
+| `CSV has 2 numeric columns; specify value_column explicitly` | Add `--value-column flow`. |
+| `requires at least 3 observations` | Provide a longer AMS. |
+| `contains NaN or infinite values at indices [...]` | Fix the CSV; nothing is removed automatically. |
+| `Strictly positive observations` | Log-Normal/Gamma cannot use zero or negative data. |
+| `bootstrap fits succeeded ... at least 90%` | Too many refits failed; increase sample size or change estimator/distribution. |
+| `invalid choice: 'gev'` for `--estimator` | GEV is a *distribution*, not an estimator; use `--distribution gev --estimator mle`. |
+| Unsupported plot suffix | Use `.png`, `.svg`, `.pdf`, `.jpg` or `.jpeg`. |
+
+## 13. Next steps
+
+- [`CONCEPTS.md`](CONCEPTS.md) — explains the ideas behind every step here.
+- [`README.md`](README.md) — full API and CLI reference, conventions and limitations.
+- [`SPEC.md`](SPEC.md) / [`TESTING.md`](TESTING.md) — exact rules and verification protocol.
+- `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
+- `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
+
+Run `python3 -m pytest` at any time: there are 381 automated tests covering every
+module used above.

@@ -1,0 +1,113 @@
+"""Tests for the three GEV estimators (stage GS2)."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from scipy.stats import genextreme, gumbel_r
+
+from hydro_freq.estimation.gev import (
+    GEV_ESTIMATORS,
+    GEVFit,
+    fit_gev,
+    log_likelihood,
+    maximum_likelihood,
+    method_of_moments,
+    probability_weighted_moments,
+)
+from hydro_freq.distributions.gev import cdf, ppf
+
+
+def _sample(xi: float, n: int = 20000) -> np.ndarray:
+    return genextreme.rvs(-xi, loc=50.0, scale=12.0, size=n, random_state=27)
+
+
+@pytest.mark.parametrize("xi", [-0.2, 0.1, 0.25])
+def test_pwm_recovers_parameters_from_large_sample(xi: float) -> None:
+    sample = _sample(xi)
+    fit = probability_weighted_moments(sample)
+    assert fit.method == "pwm"
+    assert fit.family == "gev"
+    assert fit.shape == pytest.approx(xi, abs=0.05)
+    assert fit.loc == pytest.approx(50.0, abs=2.0)
+    assert fit.scale == pytest.approx(12.0, rel=0.08)
+
+
+@pytest.mark.parametrize("xi", [-0.15, 0.15])
+def test_mom_recovers_parameters_from_large_sample(xi: float) -> None:
+    sample = _sample(xi)
+    fit = method_of_moments(sample)
+    assert fit.method == "mom"
+    assert fit.shape == pytest.approx(xi, abs=0.08)
+    assert fit.loc == pytest.approx(50.0, abs=3.0)
+    assert fit.scale == pytest.approx(12.0, rel=0.12)
+
+
+def test_mle_recovers_parameters_and_converges() -> None:
+    sample = _sample(0.2)
+    fit = maximum_likelihood(sample)
+    reference = genextreme.fit(sample)
+    assert fit.method == "mle"
+    assert fit.converged is True
+    assert fit.optimiser_message is not None
+    assert fit.shape == pytest.approx(-reference[0], abs=0.05)
+    assert fit.loc == pytest.approx(reference[1], abs=2.0)
+    assert fit.scale == pytest.approx(reference[2], rel=0.08)
+
+
+def test_mle_log_likelihood_matches_scipy_logpdf() -> None:
+    x = _sample(0.15, n=500)
+    fit = maximum_likelihood(x)
+    expected = float(
+        genextreme.logpdf(x, -fit.shape, loc=fit.loc, scale=fit.scale).sum()
+    )
+    assert fit.log_likelihood is not None
+    assert fit.log_likelihood == pytest.approx(expected, rel=1e-8, abs=1e-6)
+    assert log_likelihood(x, fit.loc, fit.scale, fit.shape) == pytest.approx(
+        expected, rel=1e-8, abs=1e-6
+    )
+
+
+def test_log_likelihood_rejects_infeasible_parameters() -> None:
+    x = np.array([10.0, 12.0, 15.0])
+    assert log_likelihood(x, 20.0, 1.0, 0.2) == -np.inf
+
+
+def test_zero_shape_matches_gumbel_pwm_on_gumbel_sample() -> None:
+    x = gumbel_r.rvs(loc=50.0, scale=12.0, size=50000, random_state=3)
+    gev_fit = probability_weighted_moments(x)
+    from hydro_freq.estimation.gumbel import probability_weighted_moments as gumbel_pwm
+
+    gumbel_fit = gumbel_pwm(x)
+    assert gev_fit.shape == pytest.approx(0.0, abs=0.02)
+    assert gev_fit.loc == pytest.approx(gumbel_fit.loc, abs=1.0)
+    assert gev_fit.scale == pytest.approx(gumbel_fit.scale, rel=0.05)
+
+
+def test_quantiles_from_fit_are_ordered() -> None:
+    fit = maximum_likelihood(np.array([32.5, 71.9, 104.4, 136.6, 91.6, 59.3, 83.0, 45.2]))
+    q = np.array([0.5, 0.8, 0.9, 0.95, 0.98, 0.99])
+    values = ppf(q, fit.loc, fit.scale, fit.shape)
+    assert np.all(np.diff(values) >= 0)
+    np.testing.assert_allclose(cdf(values, fit.loc, fit.scale, fit.shape), q, rtol=1e-8)
+
+
+@pytest.mark.parametrize("estimator", [method_of_moments, maximum_likelihood, probability_weighted_moments])
+@pytest.mark.parametrize("bad", [[1.0, 2.0], [1.0, np.nan, 3.0], [[1.0, 2.0], [3.0, 4.0]]])
+def test_all_gev_estimators_validate_input(estimator: object, bad: object) -> None:
+    with pytest.raises((ValueError, TypeError)):
+        estimator(bad)  # type: ignore[operator]
+
+
+def test_fit_gev_dispatch_and_unknown() -> None:
+    x = _sample(0.1, n=200)
+    assert set(GEV_ESTIMATORS) == {"mom", "mle", "pwm"}
+    for method in GEV_ESTIMATORS:
+        assert fit_gev(x, method).method == method
+    with pytest.raises(ValueError, match="Unknown estimator"):
+        fit_gev(x, "gumbel")
+
+
+def test_gev_fit_family() -> None:
+    fit = GEVFit(loc=0.0, scale=1.0, shape=0.2, method="mle", sample_size=3)
+    assert fit.family == "gev"

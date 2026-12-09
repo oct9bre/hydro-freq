@@ -1,0 +1,281 @@
+"""Assemble analysis results into a report and JSON-safe output.
+
+This module contains no statistical formulas: it formats values produced by
+the estimation, analysis, diagnostics, and uncertainty modules.  Likelihood
+reporting distinguishes maximised MLE likelihood from a likelihood merely
+evaluated at a MoM/PWM estimate.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, is_dataclass
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from hydro_freq.analysis import return_period_table
+from hydro_freq.data import AMSData
+from hydro_freq.diagnostics import GOFResult
+from hydro_freq.estimation import Fit, log_likelihood_for_fit
+from hydro_freq.plotting_positions import plotting_positions
+from hydro_freq.uncertainty import BootstrapCIResult
+
+
+def k_parameters(fit: Fit) -> int:
+    """Number of fitted parameters, as declared by the fit itself."""
+    return fit.n_parameters
+
+
+HYFRAN_CAVEAT = (
+    "Bootstrap results are parametric-bootstrap percentile results from the "
+    "fitted model; they are not claimed to be HYFRAN intervals."
+)
+GEV_CONVENTION_NOTE = (
+    "GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and "
+    "xi = 0 reduces to Gumbel."
+)
+
+
+@dataclass(frozen=True)
+class AnalysisReport:
+    """presentation-ready collection of results, settings, and warnings."""
+
+    dataset: dict[str, Any]
+    fit: dict[str, Any]
+    information_criteria: dict[str, Any]
+    return_periods: pd.DataFrame
+    plotting_positions: pd.DataFrame | None
+    diagnostics: dict[str, GOFResult] | None
+    quantile_intervals: BootstrapCIResult | None
+    distribution_comparison: pd.DataFrame | None
+    warnings: list[str]
+
+
+def build_report(
+    data: AMSData,
+    fit: Fit,
+    *,
+    return_periods: Any = None,
+    plotting_position_method: str | None = None,
+    diagnostics_results: dict[str, GOFResult] | None = None,
+    quantile_intervals: BootstrapCIResult | None = None,
+    distribution_comparison: pd.DataFrame | None = None,
+) -> AnalysisReport:
+    """Combine a fit with optional tables, diagnostics, and intervals."""
+    warnings: list[str] = []
+    k = k_parameters(fit)
+
+    if fit.method == "mle":
+        loglik = fit.log_likelihood
+        information = {
+            "log_likelihood": loglik,
+            "aic": 2 * k - 2 * loglik,
+            "bic": k * np.log(fit.sample_size) - 2 * loglik,
+            "k": k,
+            "note": "Log-likelihood is maximised because parameters were fitted by MLE.",
+        }
+        fit_details = {
+            "distribution": fit.family,
+            "shape": fit.shape,
+            "method": fit.method,
+            "loc": fit.loc,
+            "scale": fit.scale,
+            "sample_size": fit.sample_size,
+            "converged": fit.converged,
+            "optimiser_message": fit.optimiser_message,
+            "log_likelihood": loglik,
+            "log_likelihood_at_estimate": None,
+        }
+    else:
+        at_estimate = log_likelihood_for_fit(data.values, fit)
+        information = {
+            "log_likelihood": None,
+            "aic": None,
+            "bic": None,
+            "k": None,
+            "note": (
+                "Parameters were not fitted by maximum likelihood, so AIC/BIC "
+                "are not reported. The likelihood below is evaluated at the "
+                "estimate, not maximised."
+            ),
+        }
+        fit_details = {
+            "distribution": fit.family,
+            "shape": fit.shape,
+            "method": fit.method,
+            "loc": fit.loc,
+            "scale": fit.scale,
+            "sample_size": fit.sample_size,
+            "converged": None,
+            "optimiser_message": None,
+            "log_likelihood": None,
+            "log_likelihood_at_estimate": at_estimate,
+        }
+        warnings.append(
+            f"{fit.method.upper()} parameters do not maximise the likelihood; "
+            "AIC/BIC are omitted and log_likelihood_at_estimate is not maximised."
+        )
+
+    if fit.family == "gev":
+        warnings.append(GEV_CONVENTION_NOTE)
+
+    if data.excluded_count:
+        warnings.append(
+            f"{data.excluded_count} imported row(s) were excluded by the explicit "
+            "inclusion column; no exclusions were inferred."
+        )
+    if diagnostics_results or quantile_intervals:
+        warnings.append(HYFRAN_CAVEAT)
+
+    return AnalysisReport(
+        dataset={
+            "name": data.name,
+            "units": data.units,
+            "period": data.period,
+            "source": data.source,
+            "imported_count": data.imported_count,
+            "active_count": data.active_count,
+            "excluded_count": data.excluded_count,
+            "value_column": data.value_column,
+            "inclusion_column": data.inclusion_column,
+        },
+        fit=fit_details,
+        information_criteria=information,
+        return_periods=return_period_table(fit, return_periods),
+        plotting_positions=(
+            plotting_positions(data.values, plotting_position_method)
+            if plotting_position_method is not None
+            else None
+        ),
+        diagnostics=diagnostics_results,
+        quantile_intervals=quantile_intervals,
+        distribution_comparison=distribution_comparison,
+        warnings=warnings,
+    )
+
+
+def _to_jsonable(value: Any) -> Any:
+    """Recursively convert NumPy/Pandas/dataclass values to JSON-safe values."""
+    if is_dataclass(value) and not isinstance(value, type):
+        return _to_jsonable(asdict(value))
+    if isinstance(value, pd.DataFrame):
+        return [_to_jsonable(row) for row in value.to_dict(orient="records")]
+    if isinstance(value, dict):
+        return {str(key): _to_jsonable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_jsonable(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.floating):
+        return float(value)
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.bool_):
+        return bool(value)
+    return value
+
+
+def report_to_dict(report: AnalysisReport) -> dict[str, Any]:
+    """Return a JSON-safe dictionary representation of ``report``."""
+    payload = {
+        "dataset": report.dataset,
+        "fit": report.fit,
+        "information_criteria": report.information_criteria,
+        "return_periods": report.return_periods,
+        "plotting_positions": report.plotting_positions,
+        "diagnostics": report.diagnostics,
+        "quantile_intervals": report.quantile_intervals,
+        "distribution_comparison": report.distribution_comparison,
+        "warnings": report.warnings,
+    }
+    return _to_jsonable(payload)
+
+
+def format_report_text(report: AnalysisReport) -> str:
+    """Return a human-readable text rendering of ``report``."""
+    lines: list[str] = []
+    dataset = report.dataset
+    lines.append(
+        f"Dataset: {dataset['name']} "
+        f"(active={dataset['active_count']}, imported={dataset['imported_count']}, "
+        f"excluded={dataset['excluded_count']})"
+    )
+    if dataset["units"]:
+        lines.append(f"Units: {dataset['units']}")
+    if dataset["period"]:
+        lines.append(f"Period: {dataset['period']}")
+    if dataset["source"]:
+        lines.append(f"Source: {dataset['source']}")
+
+    fit = report.fit
+    lines.append(f"Distribution: {fit['distribution']}")
+    lines.append(f"Estimator: {fit['method']}")
+    lines.append(
+        f"loc: {fit['loc']:.10g}   scale: {fit['scale']:.10g}   "
+        f"shape: {fit['shape']:.10g}"
+    )
+    lines.append(f"sample size: {fit['sample_size']}")
+    if fit["log_likelihood"] is not None:
+        lines.append(f"maximised log-likelihood: {fit['log_likelihood']:.10g}")
+    if fit["log_likelihood_at_estimate"] is not None:
+        lines.append(
+            "log_likelihood_at_estimate (not maximised): "
+            f"{fit['log_likelihood_at_estimate']:.10g}"
+        )
+    info = report.information_criteria
+    if info["aic"] is not None:
+        lines.append(f"AIC: {info['aic']:.10g}   BIC: {info['bic']:.10g}")
+
+    lines.append("")
+    lines.append("Return periods:")
+    lines.append(report.return_periods.to_string(index=False))
+
+    if report.plotting_positions is not None:
+        lines.append("")
+        lines.append("Empirical plotting positions:")
+        lines.append(report.plotting_positions.to_string(index=False))
+
+    if report.diagnostics:
+        lines.append("")
+        lines.append("Goodness of fit (bootstrap-calibrated):")
+        for name, result in report.diagnostics.items():
+            lines.append(
+                f"  {name}: statistic={result.statistic_value:.6g}, "
+                f"p={result.p_value:.6g} "
+                f"(bootstrap n={result.n_bootstrap}, successful={result.n_successful}, "
+                f"failed={result.n_failed}, seed={result.random_state}, "
+                f"refit={result.estimator})"
+            )
+
+    if report.quantile_intervals is not None:
+        interval = report.quantile_intervals
+        lines.append("")
+        lines.append(
+            f"Quantile intervals ({interval.method_label}, "
+            f"{interval.confidence_level:.0%}, refit={interval.estimator}, "
+            f"bootstrap n={interval.n_bootstrap}, successful={interval.n_successful}, "
+            f"failed={interval.n_failed}, seed={interval.random_state}):"
+        )
+        table = pd.DataFrame(
+            {
+                "return_period_years": interval.return_periods,
+                "quantile": interval.point_estimates,
+                "lower": interval.lower,
+                "upper": interval.upper,
+            }
+        )
+        lines.append(table.to_string(index=False))
+
+    if report.distribution_comparison is not None:
+        lines.append("")
+        lines.append(
+            "Distribution comparison (AIC/BIC only when the estimator is MLE):"
+        )
+        lines.append(report.distribution_comparison.to_string(index=False))
+
+    if report.warnings:
+        lines.append("")
+        lines.append("Warnings:")
+        lines.extend(f"  - {warning}" for warning in report.warnings)
+    return "\n".join(lines)

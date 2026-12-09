@@ -1,0 +1,85 @@
+"""Tests for report assembly and JSON-safe output (stage 8)."""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pytest
+
+from hydro_freq.data import AMSData
+from hydro_freq.estimation.gumbel import (
+    log_likelihood,
+    maximum_likelihood,
+    method_of_moments,
+)
+from hydro_freq.report import (
+    build_report,
+    format_report_text,
+    report_to_dict,
+)
+
+SAMPLE = np.array([120.0, 145.0, 132.0, 167.0, 151.0, 138.0, 190.0, 161.0])
+DATA = AMSData(values=SAMPLE, name="Test", units="m3/s", imported_count=8, active_count=8)
+
+
+def test_mle_report_has_aic_bic_and_maximised_likelihood() -> None:
+    fit = maximum_likelihood(SAMPLE)
+    report = build_report(DATA, fit)
+    info = report.information_criteria
+    assert info["log_likelihood"] == pytest.approx(fit.log_likelihood, rel=1e-12)
+    assert info["aic"] == pytest.approx(4.0 - 2.0 * fit.log_likelihood, rel=1e-12)
+    assert info["bic"] == pytest.approx(
+        2.0 * np.log(SAMPLE.size) - 2.0 * fit.log_likelihood, rel=1e-12
+    )
+    assert report.fit["log_likelihood_at_estimate"] is None
+    assert not report.warnings
+
+
+def test_non_mle_report_labels_likelihood_and_omits_information_criteria() -> None:
+    fit = method_of_moments(SAMPLE)
+    report = build_report(DATA, fit)
+    assert report.information_criteria["aic"] is None
+    assert report.information_criteria["bic"] is None
+    assert report.fit["log_likelihood"] is None
+    assert report.fit["log_likelihood_at_estimate"] == pytest.approx(
+        log_likelihood(SAMPLE, fit.loc, fit.scale), rel=1e-12
+    )
+    assert any("do not maximise" in warning for warning in report.warnings)
+
+
+def test_report_to_dict_is_json_safe() -> None:
+    report = build_report(
+        DATA,
+        method_of_moments(SAMPLE),
+        return_periods=[2.0, 100.0],
+        plotting_position_method="cunnane",
+    )
+    payload = report_to_dict(report)
+    encoded = json.dumps(payload, allow_nan=False)
+    decoded = json.loads(encoded)
+    assert decoded["dataset"]["name"] == "Test"
+    assert len(decoded["return_periods"]) == 2
+    assert len(decoded["plotting_positions"]) == SAMPLE.size
+    assert decoded["quantile_intervals"] is None
+    assert isinstance(decoded["fit"]["loc"], float)
+
+
+def test_text_report_contains_core_sections() -> None:
+    report = build_report(DATA, method_of_moments(SAMPLE), return_periods=[2.0, 10.0])
+    text = format_report_text(report)
+    assert "Dataset: Test" in text
+    assert "Estimator: mom" in text
+    assert "Return periods:" in text
+    assert "loc:" in text and "scale:" in text
+    assert "Warnings:" in text
+
+
+def test_exclusion_warning_and_plotting_positions() -> None:
+    data = AMSData(
+        values=SAMPLE[:5], name="X", imported_count=8, active_count=5,
+        inclusion_column="active",
+    )
+    report = build_report(data, method_of_moments(data.values), plotting_position_method="weibull")
+    assert any("excluded by the explicit inclusion column" in w for w in report.warnings)
+    assert report.plotting_positions is not None

@@ -1,0 +1,82 @@
+# Gumbel Model (v1) — Methods, Tests & Build Checklist
+
+A practical checklist for building and verifying the first distribution (**Gumbel / EV1**) in your flood frequency module before adding other distributions or CLI/report polish.
+
+---
+
+## 1. Parameter Estimation Methods
+
+- [x] **Method of Moments (MoM):** Compute sample mean ($\bar{x}$) and sample standard deviation ($s$, `ddof=1`), then calculate scale $\alpha = \frac{\sqrt{6}}{\pi} s$ and location $u = \bar{x} - \gamma \alpha$ ($\gamma \approx 0.5772156649$).
+- [x] **Maximum Likelihood Estimation (MLE):** Maximize the Gumbel log-likelihood (minimize negative log-likelihood) over `loc` and `scale` (using log-scale parameterization so `scale > 0`).
+- [x] **Probability Weighted Moments (PWM) / L-Moments:** Sort the annual maximum series ascending ($x_{(1)} \le x_{(2)} \le \dots \le x_{(n)}$), compute PWM/L-moment estimators, and solve for Gumbel `loc` and `scale`.
+
+---
+
+## 2. Quantiles & Confidence Intervals
+
+- [x] **Return-period quantile formula ($X_T$):** For return periods $T$, compute non-exceedance probability $q = 1 - \frac{1}{T}$, reduced variate $y_T = -\ln(-\ln(q))$, and quantile $X_T = u + \alpha\, y_T$.
+- [x] **Standard error & confidence intervals:** (parametric-bootstrap percentile intervals; settings and success counts reported) Compute standard error and lower/upper confidence bounds for $X_T$ across return periods (via asymptotic/delta-method formulas or parametric bootstrap).
+
+---
+
+## 3. Plotting Positions & Goodness-of-Fit
+
+- [x] **Empirical plotting positions:** Rank observations ascending and compute empirical non-exceedance probabilities using standard formulas (Weibull $\frac{i}{n+1}$, Hazen $\frac{i - 0.5}{n}$, Cunnane $\frac{i - 0.4}{n + 0.2}$, or Gringorten $\frac{i - 0.44}{n + 0.12}$).
+- [x] **Kolmogorov-Smirnov (KS) test:** (bootstrap-calibrated p-value, not naive `kstest` p-value) Compare empirical CDF against the fitted Gumbel CDF and report the maximum deviation statistic $D$ and $p$-value.
+- [x] **Secondary fit check (Chi-square / Anderson-Darling):** Anderson-Darling statistic with bootstrap-calibrated p-value implemented; Chi-square is explicitly out of scope for v1 per `SPEC.md`.
+
+---
+
+## 4. Selection Criteria & Verification
+
+- [x] **Log-likelihood, AIC, and BIC:** Compute total `loglik`, $\text{AIC} = 2k - 2\,\text{loglik}$, and $\text{BIC} = k\ln(n) - 2\,\text{loglik}$ with $k = 2$ parameters for Gumbel.
+- [x] **Cross-check against reference / HYFRAN output:** GEV MLE on the supplied 69-value sample reproduces all seven reference quantiles within 0.34 mm (reported to 3 significant figures). MoM/PWM do not match. Estimator was not explicitly recorded in HYFRAN (MLE inferred, not confirmed), and no shape parameter or uncertainty settings were supplied — see `examples/hyfran_reference.json`, `hydro_freq.compare`, and `README.md`.
+- [x] **Unit tests & clean Python/CLI entry point:** Add tests for invalid/short inputs, monotonicity of $X_T$ as $T$ increases, and expose clean Python functions returning dicts/DataFrames plus a CLI wrapper outputting text or JSON.
+
+---
+
+## v1 build status
+
+All checklist items above are implemented. Automated tests cross-check the
+Gumbel functions against `scipy.stats.gumbel_r` and the GEV functions against
+`scipy.stats.genextreme` (shape `c = -xi`). The HYFRAN comparison was completed
+with GEV MLE and agrees to the reported precision; full compatibility is not
+claimed because the estimator and uncertainty settings were not recorded.
+
+## GEV v2 status
+
+Added after v1 at the user's request: GEV distribution, three estimators,
+distribution-aware analysis/diagnostics/uncertainty/report/CLI, and the
+HYFRAN comparison module. Gumbel remains the CLI default and `xi = 0` GEV
+matches it exactly.
+
+## v3 status — additional distributions
+
+Added engine support for Normal, Log-Normal and Gamma, each with MoM, MLE and
+PWM estimators, SciPy cross-checks, explicit parameter conventions and tests.
+The fit contract now carries `family`, `shape` and `n_parameters`; quantiles and
+bootstrap simulation dispatch by family. `--compare` reports all five families
+with the same estimator. No GUI or project layer was added; the desktop vision
+remains a future direction.
+
+## v3b status — plots
+
+Added `plots.py` (frequency curve, return-period curve with bootstrap band,
+distribution-comparison overlay, Q-Q plot) and `--plot`/`--plot-kind` CLI flags.
+Matplotlib is now an approved runtime dependency. Plot functions only consume
+existing engine results; they are headless-safe and do not call `show()`.
+
+## v4 status — reproducible projects
+
+Added `project.py`: year-aware `HydrologicalDataset`, validated `AnalysisConfig`,
+versioned `Project` with SHA-256 fingerprint, `run_project()`, JSON save/load,
+and CLI `--year-column`, `--save-project`, `--project`. Using `--project` with
+other analysis options is an error. All output includes the fingerprint.
+
+## v5 status — Unix-style CLI
+
+Added POSIX conventions: short aliases, optional subcommands (`analyze`,
+`compare`, `hyfran`, `project`, `plot`) with the old form kept as an alias,
+stdin via `-`, `-o/--output`, `-q/--quiet`, `--format {text,json,csv}`,
+`--explain`, `--version`, shell completion, TTY-only colour honouring
+`NO_COLOR`, and exit codes 0/1/2. No GUI was added.

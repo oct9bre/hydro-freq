@@ -1,0 +1,186 @@
+{
+  "version": "1",
+  "metadata": {
+    "marimo_version": "0.26.1",
+    "script_metadata_hash": null
+  },
+  "cells": [
+    {
+      "id": "Hbol",
+      "code_hash": "1d0db38904205bec4d6f6f6a1f6cec3e",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "MJUe",
+      "code_hash": "63786c1cfed26686d1061841d0ec156c",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h1 id=\"hydro-freq-v1-gumbel-ev1-example\">Hydro-Freq v1 \u2014 Gumbel (EV1) example</h1>\n<span class=\"paragraph\">This notebook imports the package functions; it does not duplicate the production formulas. <code>loc</code>/<code>scale</code> follow <code>scipy.stats.gumbel_r</code> (HYFRAN may call them <code>u</code>/<code>alpha</code>). Bootstrap settings are explicit and reproducible.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "vblA",
+      "code_hash": "c5376726617f21fbef85a6e58cafe716",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='vblA-0' random-id='9ff624dd-da6c-40da-7ed7-6e682c8ea67f'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;return_period_years&#92;&quot;:2.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.5,&#92;&quot;reduced_variate&#92;&quot;:0.36651292058166435,&#92;&quot;quantile&#92;&quot;:146.87828660559424},{&#92;&quot;return_period_years&#92;&quot;:5.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.8,&#92;&quot;reduced_variate&#92;&quot;:1.4999399867595156,&#92;&quot;quantile&#92;&quot;:166.36046278896},{&#92;&quot;return_period_years&#92;&quot;:10.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.9,&#92;&quot;reduced_variate&#92;&quot;:2.2503673273124454,&#92;&quot;quantile&#92;&quot;:179.25935862243284},{&#92;&quot;return_period_years&#92;&quot;:20.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.95,&#92;&quot;reduced_variate&#92;&quot;:2.9701952490421646,&#92;&quot;quantile&#92;&quot;:191.6322891896687},{&#92;&quot;return_period_years&#92;&quot;:50.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.98,&#92;&quot;reduced_variate&#92;&quot;:3.901938657935834,&#92;&quot;quantile&#92;&quot;:207.64777866529053},{&#92;&quot;return_period_years&#92;&quot;:100.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.99,&#92;&quot;reduced_variate&#92;&quot;:4.60014922677658,&#92;&quot;quantile&#92;&quot;:219.64913430709146}&#93;&quot;' data-total-rows='6' data-total-columns='4' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;return_period_years&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;non_exceedance_probability&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;reduced_variate&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;quantile&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='true' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "loc = 140.57839355969136  scale = 17.188733853924695  method = mom\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "bkHC",
+      "code_hash": "f6ca117021132b0a65e99198a084ae8b",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"compare-estimators\">Compare estimators</h2>\n<span class=\"paragraph\">The estimators are separate functions; MoM uses <code>ddof=1</code>, MLE reports convergence, and PWM follows the L-moment formula in <code>SPEC.md</code>.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "lEQa",
+      "code_hash": "5d99642080ec5d7e566ba6195e4f971f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='lEQa-0' random-id='e1ebee0b-d498-2788-7d5b-44c547c40ac3'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;Index0&#92;&quot;:&#92;&quot;mom&#92;&quot;,&#92;&quot;loc&#92;&quot;:140.57839355969136,&#92;&quot;scale&#92;&quot;:17.188733853924695,&#92;&quot;converged&#92;&quot;:null},{&#92;&quot;Index0&#92;&quot;:&#92;&quot;mle&#92;&quot;,&#92;&quot;loc&#92;&quot;:140.65413725333653,&#92;&quot;scale&#92;&quot;:17.432348472651764,&#92;&quot;converged&#92;&quot;:true},{&#92;&quot;Index0&#92;&quot;:&#92;&quot;pwm&#92;&quot;,&#92;&quot;loc&#92;&quot;:139.49585408598426,&#92;&quot;scale&#92;&quot;:19.064184468889845,&#92;&quot;converged&#92;&quot;:null}&#93;&quot;' data-total-rows='3' data-total-columns='3' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;loc&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;scale&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;converged&quot;,&#91;&quot;string&quot;,&quot;object&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#91;&quot;Index0&quot;,&#91;&quot;string&quot;,&quot;str&quot;&#93;&#93;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "PKri",
+      "code_hash": "a580172aa8ce0c9df984a56449992406",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"empirical-plotting-positions\">Empirical plotting positions</h2>\n<span class=\"paragraph\">These are empirical non-exceedance probabilities, not fitted probabilities.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Xref",
+      "code_hash": "d0e1ecc2d8630677aa3c5519c5312754",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='Xref-0' random-id='91210a1f-71fe-de2b-5b43-6e1aac7c9d79'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;rank&#92;&quot;:1,&#92;&quot;observed_value&#92;&quot;:120.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.06896551724137932,&#92;&quot;empirical_return_period&#92;&quot;:1.0740740740740742},{&#92;&quot;rank&#92;&quot;:2,&#92;&quot;observed_value&#92;&quot;:132.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.19211822660098524,&#92;&quot;empirical_return_period&#92;&quot;:1.2378048780487805},{&#92;&quot;rank&#92;&quot;:3,&#92;&quot;observed_value&#92;&quot;:138.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.3152709359605912,&#92;&quot;empirical_return_period&#92;&quot;:1.460431654676259},{&#92;&quot;rank&#92;&quot;:4,&#92;&quot;observed_value&#92;&quot;:145.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.4384236453201971,&#92;&quot;empirical_return_period&#92;&quot;:1.780701754385965},{&#92;&quot;rank&#92;&quot;:5,&#92;&quot;observed_value&#92;&quot;:151.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.5615763546798029,&#92;&quot;empirical_return_period&#92;&quot;:2.2808988764044944},{&#92;&quot;rank&#92;&quot;:6,&#92;&quot;observed_value&#92;&quot;:161.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.6847290640394089,&#92;&quot;empirical_return_period&#92;&quot;:3.1718750000000004},{&#92;&quot;rank&#92;&quot;:7,&#92;&quot;observed_value&#92;&quot;:167.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.8078817733990148,&#92;&quot;empirical_return_period&#92;&quot;:5.205128205128205},{&#92;&quot;rank&#92;&quot;:8,&#92;&quot;observed_value&#92;&quot;:190.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.9310344827586208,&#92;&quot;empirical_return_period&#92;&quot;:14.500000000000018}&#93;&quot;' data-total-rows='8' data-total-columns='4' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;rank&quot;,&#91;&quot;integer&quot;,&quot;int64&quot;&#93;&#93;,&#91;&quot;observed_value&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;non_exceedance_probability&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;empirical_return_period&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='true' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "SFPL",
+      "code_hash": "67f45ce1ae2b6112b24fa0b47832a94f",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"diagnostics-and-uncertainty\">Diagnostics and uncertainty</h2>\n<span class=\"paragraph\">Parameters were fitted from the same sample, so KS/AD p-values use bootstrap refitting rather than naive one-sample p-values. Intervals are bootstrap percentile intervals and are not claimed to match HYFRAN.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "BYtC",
+      "code_hash": "eae98b3a4d4bf9714f6e88bb466cbbe8",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='BYtC-0' random-id='7b5e8727-7444-1aae-fefa-27a0c64a6ced'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;return_period_years&#92;&quot;:2.0,&#92;&quot;quantile&#92;&quot;:146.87828660559424,&#92;&quot;lower&#92;&quot;:134.82528979720237,&#92;&quot;upper&#92;&quot;:161.5296165538033},{&#92;&quot;return_period_years&#92;&quot;:10.0,&#92;&quot;quantile&#92;&quot;:179.25935862243284,&#92;&quot;lower&#92;&quot;:153.73838972167275,&#92;&quot;upper&#92;&quot;:209.17156597064417},{&#92;&quot;return_period_years&#92;&quot;:100.0,&#92;&quot;quantile&#92;&quot;:219.64913430709146,&#92;&quot;lower&#92;&quot;:173.8101165598284,&#92;&quot;upper&#92;&quot;:276.9881673524531}&#93;&quot;' data-total-rows='3' data-total-columns='4' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;return_period_years&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;quantile&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;lower&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;upper&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "RGSE",
+      "code_hash": "aae1f69aee2dfc66925809c757f83dd1",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/markdown": "<span class=\"markdown prose dark:prose-invert contents\"><h2 id=\"gev-v2\">GEV (v2)</h2>\n<span class=\"paragraph\">GEV adds a shape parameter <code>xi</code>; at <code>xi = 0</code> it is exactly Gumbel. SciPy's <code>genextreme</code> shape is <code>c = -xi</code>. The example below uses the same AMS and the same analysis functions.</span></span>"
+          }
+        }
+      ],
+      "console": []
+    },
+    {
+      "id": "Kclp",
+      "code_hash": "73419533cd1761d456c115f32026b528",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/html": "<marimo-ui-element object-id='Kclp-0' random-id='4e723fb7-d4cb-2bff-26d2-e160108bc7a4'><marimo-table data-initial-value='&#91;&#93;' data-label='null' data-data='&quot;&#91;{&#92;&quot;return_period_years&#92;&quot;:2.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.5,&#92;&quot;reduced_variate&#92;&quot;:0.35852711412726684,&#92;&quot;quantile&#92;&quot;:148.30764541014483},{&#92;&quot;return_period_years&#92;&quot;:10.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.9,&#92;&quot;reduced_variate&#92;&quot;:1.9707286832415687,&#92;&quot;quantile&#92;&quot;:177.5612666895515},{&#92;&quot;return_period_years&#92;&quot;:100.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.99,&#92;&quot;reduced_variate&#92;&quot;:3.530270352127369,&#92;&quot;quantile&#92;&quot;:205.8593667689991},{&#92;&quot;return_period_years&#92;&quot;:1000.0,&#92;&quot;non_exceedance_probability&#92;&quot;:0.999,&#92;&quot;reduced_variate&#92;&quot;:4.686312836633787,&#92;&quot;quantile&#92;&quot;:226.83591813362406}&#93;&quot;' data-total-rows='4' data-total-columns='4' data-max-columns='50' data-banner-text='&quot;&quot;' data-pagination='false' data-page-size='10' data-field-types='&#91;&#91;&quot;return_period_years&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;non_exceedance_probability&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;reduced_variate&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;,&#91;&quot;quantile&quot;,&#91;&quot;number&quot;,&quot;float64&quot;&#93;&#93;&#93;' data-show-filters='true' data-show-download='true' data-show-search='true' data-show-column-summaries='false' data-show-data-types='true' data-show-page-size-selector='false' data-show-column-explorer='true' data-show-chart-builder='true' data-row-headers='&#91;&#93;' data-hidden-columns='&#91;&#93;' data-has-stable-row-id='false' data-lazy='false' data-preload='false'></marimo-table></marimo-ui-element>"
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "loc=141.802 scale=18.145 xi=-0.1207\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    },
+    {
+      "id": "emfo",
+      "code_hash": "e38d72d28cf05010eb1fcc8d75374f5a",
+      "outputs": [
+        {
+          "type": "data",
+          "data": {
+            "text/plain": ""
+          }
+        }
+      ],
+      "console": [
+        {
+          "type": "stream",
+          "name": "stdout",
+          "text": "HYFRAN / reference comparison (order: sample, moments, parameters, quantiles, uncertainty)\nDistribution: gev   estimator: mle\n\n1. Sample\n   observed=69  imported=69  active=69\n\n2. Moments\n   mean=56.4087  std(ddof=1)=24.4799\n\n3. Parameters\n   loc=43.8002  scale=14.509  xi=0.255857\n\n4. Quantiles\n         T    reference   hydro-freq       diff      tol\n         5         70.3        70.33   +0.02844     0.05\n        10         87.9        87.95   +0.04723     0.05\n        20          108        108.3    +0.3424      0.5\n        50          141          141   -0.01615      0.5\n       100          171        171.1   +0.08385      0.5\n       200          207        206.9   -0.07215      0.5\n      1000          319        319.1    +0.1066      0.5\n   all within reported rounding: True  (max |diff| = 0.3424)\n\n5. Uncertainty\n   not compared (settings missing)\n\nNotes:\n  - The reference estimator was not recorded. Agreement with GEV MLE is evidence, not confirmation, of the estimator used.\n  - The final nine values repeat the preceding nine. The user confirmed all 69 rows are genuine; no rows were removed.\n  - No reference confidence level or uncertainty method was supplied; uncertainty was not compared.\n",
+          "mimetype": "text/plain"
+        }
+      ]
+    }
+  ]
+}
