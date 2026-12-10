@@ -146,3 +146,6 @@ Go `slides` tool, static outputs plus one `Ctrl+E` live bash block),
 `NERD_TUTORIAL.md` (CLI-first companion) and `demo.cast` (asciinema v2 recording
 generated from real CLI runs). Deck structure and cast JSON were checked; the
 TUI itself needs a real terminal, so full rendering was not possible here.
+Added `CHEAT_SHEET.md`: a one-page hydrology-focused summary (numbers to remember,
+five commands, expected highlights, ΔAIC ranking, four likely questions and the
+headerless-CSV gotcha) for showing the tool to a teacher.

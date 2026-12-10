@@ -442,6 +442,7 @@ print(result.fingerprint)
 ## 13. Next steps
 
 - [`notebooks/README.md`](notebooks/README.md) — the interactive beginner-to-advanced series.
+- [`CHEAT_SHEET.md`](CHEAT_SHEET.md) — one-page printable summary for presentations.
 - [`NERD_TUTORIAL.md`](NERD_TUTORIAL.md), [`presentation.md`](presentation.md) and
   [`demo.cast`](demo.cast) — CLI-first tutorial, terminal slide deck and recording.
 - [`CONCEPTS.md`](CONCEPTS.md) — explains the ideas behind every step here.

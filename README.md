@@ -14,7 +14,8 @@ All v1 behaviour and the `gumbel` CLI default are preserved.
 
 Production calculations live in importable modules under `src/hydro_freq/`.
 
-**Presenting it?** `presentation.md` is a 15-slide terminal deck for
+**Presenting it?** `CHEAT_SHEET.md` is a one-page printable summary;
+`presentation.md` is a 15-slide terminal deck for
 [`slides`](https://github.com/maaslalani/slides) (`~/Apps/slides-tui/bin/slides presentation.md`),
 `demo.cast` is an asciinema recording (`asciinema play demo.cast`), and
 `NERD_TUTORIAL.md` is the CLI-first cheat sheet.
