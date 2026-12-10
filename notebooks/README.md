@@ -18,6 +18,7 @@ A hands-on course that starts with one number and ends with everything the engin
 | 07 | [Reproducible projects](07_projects_reproducibility.ipynb) | Save an analysis, verify its fingerprint, replay it exactly. |
 | 08 | [HYFRAN validation](08_hyfran_validation.ipynb) | See the real screenshot comparison and the two documented convention differences. |
 | 09 | [Recipe book](09_recipe_book.ipynb) | Copy-paste solutions for every common task, with terminal equivalents. |
+| 10 | [Case study: my_data.csv](10_case_study_my_data.ipynb) | Your real dataset end to end: load, fit, GOF, intervals, model choice and a saved project. |
 
 ## How to open them
 

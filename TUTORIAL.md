@@ -431,6 +431,7 @@ print(result.fingerprint)
 | Symptom | Cause / fix |
 |---|---|
 | `CSV has 2 numeric columns; specify value_column explicitly` | Add `--value-column flow`. |
+| Reports one fewer observation than the file has lines | The file has no header; pandas used the first value as the column name. Add a header line such as `flow`. |
 | `requires at least 3 observations` | Provide a longer AMS. |
 | `contains NaN or infinite values at indices [...]` | Fix the CSV; nothing is removed automatically. |
 | `Strictly positive observations` | Log-Normal/Gamma cannot use zero or negative data. |
@@ -447,5 +448,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 504 automated tests covering every
-module used above, including execution of all ten tutorial notebooks.
+Run `python3 -m pytest` at any time: there are 505 automated tests covering every
+module used above, including execution of all eleven tutorial notebooks.

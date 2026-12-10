@@ -4,6 +4,7 @@ The notebooks are the onboarding path for new users, so a silently broken cell
 is a documentation bug.  These tests run every notebook in order with a fresh
 namespace and check that no cell raises.  Execution uses the dependency-free
 runner in :mod:`notebook_runner` because nbformat/nbclient are not installed.
+There are eleven notebooks, including the `my_data.csv` case study.
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ EXPECTED = (
     "07_projects_reproducibility",
     "08_hyfran_validation",
     "09_recipe_book",
+    "10_case_study_my_data",
 )
 
 
@@ -39,9 +41,10 @@ def _paths() -> list[Path]:
 
 
 def test_all_expected_notebooks_exist() -> None:
-    assert sorted(p.name for p in NOTEBOOK_DIR.glob("*.ipynb")) == sorted(
-        f"{name}.ipynb" for name in EXPECTED
-    )
+    # Extra personal/scratch notebooks are allowed; only the course must be complete.
+    present = {path.name for path in NOTEBOOK_DIR.glob("*.ipynb")}
+    missing = {f"{name}.ipynb" for name in EXPECTED} - present
+    assert not missing, f"Missing tutorial notebooks: {sorted(missing)}"
 
 
 def test_sample_data_files_exist() -> None:

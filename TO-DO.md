@@ -129,5 +129,14 @@ equivalent CLI command. Two bundled CSVs need no downloads; every random step
 uses an explicit seed. Outputs (tables and figures) are saved in the `.ipynb`
 files so the series can be read without a kernel. `tests/notebook_runner.py`
 executes notebooks with no nbformat/nbconvert dependency;
-`tests/test_notebooks.py` re-runs all ten and checks for errors. The two old v1
+`tests/test_notebooks.py` re-runs all eleven and checks for errors. Personal
+scratch notebooks in `notebooks/` are allowed and are not executed by the suite.
+The two old v1
 notebooks in `examples/` are preserved with pointers to the new series.
+
+Added `10_case_study_my_data.ipynb` using the user's `my_data.csv`: 69 values,
+GEV MLE matched to the HYFRAN screenshots, 10/30/50/100-year quantiles, KS/AD/
+chi-square (3.3188, df=6), 90% bootstrap intervals, comparison/selection evidence
+and a saved project. Fixed `my_data.csv`, which had no header: pandas consumed
+`93.3` as the column name and analysed only 68 values. Documented the trap in
+`01_your_data.ipynb`, the recipe book, `README.md` and `TUTORIAL.md`.

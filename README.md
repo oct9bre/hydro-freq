@@ -118,6 +118,10 @@ assert load_project("analysis.json").fingerprint() == result.fingerprint
 * Imported and active counts are reported separately. Blank lines are kept as
   missing rows so no observation is dropped silently; missing, non-finite,
   non-numeric, non-1D, and short (< 3) samples always raise.
+* Include a header row. A file whose first line is a number is read by pandas
+  as `header=0`, so that number becomes the column name and is not analysed:
+  69 lines report `active=68`. There is no "no header" CLI switch; add a header
+  such as `flow` instead of relying on inference.
 
 ## CLI
 
@@ -406,7 +410,7 @@ SciPy cross-checks), return periods, plotting positions, statistics and
 bootstrap calibration with fixed seeds, confidence intervals, reporting, CLI
 text/JSON output, both the recorded HYFRAN comparison and the values read
 from the supplied HYFRAN screenshots (`tests/test_hyfran_screenshots.py`), and
-execution of all ten tutorial notebooks (`tests/test_notebooks.py`).
+execution of all eleven tutorial notebooks (`tests/test_notebooks.py`).
 No private coursework dataset is required.
 
 ## Limitations
