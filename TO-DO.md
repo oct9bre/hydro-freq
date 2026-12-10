@@ -169,3 +169,10 @@ concise stderr line with a `--help` hint and exit `2` (no full usage dump),
 suggests likely options/commands without auto-correcting them, explains a
 stray trailing `-`, and catches unexpected internal errors with a short
 message plus `HYDRO_FREQ_DEBUG=1` for the full traceback. `--help` is unchanged.
+
+Fixed `select` performance: Matplotlib is imported lazily only when `-p` is used,
+BLAS threads are capped at one per process, and `select` now defaults to a fast
+mode (ΔAIC/ΔBIC + raw KS/AD/chi-square statistics, p-values explicitly off).
+`-n 100+` opts into bootstrap p-values; `-w/--workers` (default 1) parallelises
+only that path and never changes the numbers. Updated README, tutorials,
+CONCEPTS and the cheat sheet.

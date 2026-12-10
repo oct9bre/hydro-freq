@@ -271,8 +271,11 @@ it never chooses a distribution for you, and AIC/BIC appear only for MLE.
 ## 8. Choosing a distribution
 
 `hydro-freq select ...` does not decide for you. It fits every family with the
-same estimator, shows ΔAIC/ΔBIC, bootstrap-calibrated KS/AD/chi-square p-values, the GEV
-shape and long-return quantiles, then lists caveats: ΔAIC < 2 means essentially
+same estimator and shows ΔAIC/ΔBIC, raw KS/AD/chi-square statistics, the GEV
+shape and long-return quantiles. By default p-values are explicitly off (`—`)
+so the report is fast; `-n 100` (or more) opts into bootstrap calibration and
+`-w N` only changes how many CPU workers perform that slow step. It then lists
+caveats: ΔAIC < 2 means essentially
 tied, AD emphasises the tails, a high p-value is not proof, information criteria
 are only comparable under MLE on the same sample, and small samples cannot
 discriminate well. Hydrological practice and the return periods you design for
@@ -326,7 +329,7 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py`, `tests/test_hyfran_screenshots.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (519 tests at the time of writing, including
+The full suite is `python3 -m pytest` (522 tests at the time of writing, including
 the eleven tutorial notebooks).
 
 ## 12. What is deliberately absent

@@ -193,6 +193,7 @@ are available:
 | `-T` | `--return-periods` |
 | `-n` | `--bootstrap` |
 | `-s` | `--seed` |
+| `-w` | `--workers` |
 | `-p` | `--plot` |
 | `-o` | `--output` |
 | `-j` | `--json` |
@@ -207,7 +208,8 @@ form remains a valid alias for `analyze`:
 ```bash
 hydro-freq analyze data.csv -c flow -d gev -e mle -T 10 100 -j
 hydro-freq compare data.csv -c flow -e mle -j
-hydro-freq select data.csv -c flow -e mle -n 1000 -s 0 -T 10 50 100 -j
+hydro-freq select data.csv -c flow -e mle -T 10 50 100 -j                 # fast
+hydro-freq select data.csv -c flow -e mle -T 10 50 100 -n 1000 -s 0 -w 4 -j  # calibrated
 hydro-freq hyfran -j
 hydro-freq project show analysis.json -j
 hydro-freq project run analysis.json -j
@@ -238,6 +240,11 @@ Conventions:
   and all caveats. `-V` / `--verbose` prints the complete technical report
   (reduced variate, full precision, likelihood label, all warnings). JSON and
   CSV output are unchanged. `select` follows the same polished/verbose split.
+- `select` is fast by default: it reports ΔAIC/ΔBIC and raw KS/AD/chi-square
+  statistics, with `p = —` and `Bootstrap: off (p-values not calibrated)`. Add
+  `-n 100` (or more) for bootstrap p-values — that takes seconds to minutes.
+  `-w N` spreads that bootstrap across N CPU workers (default 1); it changes
+  only speed, never results, and `-j` still means JSON.
 - `select` compares every family at the **longest** requested return period
   only. With `-T 5 10 30 50`, all four periods are recorded in the settings,
   but the evidence table and the reported quantile use T = 50 years. Use
@@ -341,8 +348,8 @@ Conventions:
 * Quantile and reduced-variate computation dispatch by family, so log families
   use log-space z-scores instead of `(quantile - loc) / scale`.
 * `compare`, `select`, `plot` and CLI choices extend automatically via the
-  distribution registry. With eight families and bootstrap GOF, `select` can be
-  slow — use `-n 300` for exploration.
+  distribution registry. `select` is fast by default (no bootstrap); calibrated
+  GOF p-values are opt-in with `-n`, and `-w` parallelises that path.
 
 ### Chi-square binning and p-value (v8)
 

@@ -63,6 +63,7 @@ gumbel      5.28   normal  28.66
 ```
 
 ΔAIC < 2 = tied. The tool **never auto-selects**; the analyst decides.
+`select` is fast by default (p-values shown as `—`); add `-n 300 -w 4` when you want calibrated p-values.
 
 ## Four likely questions
 

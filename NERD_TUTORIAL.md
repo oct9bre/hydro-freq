@@ -59,7 +59,7 @@ Estimator        Maximum Likelihood
 
 PARAMETERS
 Location         43.8002
-Scale            14.5190
+Scale            14.5220
 Shape            0.255857
 
 RETURN PERIODS
@@ -103,7 +103,7 @@ Estimator        Maximum Likelihood
 
 PARAMETERS
 Location         43.8002
-Scale            14.5190
+Scale            14.5220
 Shape            0.255857
 
 RETURN PERIODS
@@ -165,10 +165,16 @@ normal        640.11         28.66
 
 `likelihood_label` is `maximised` only for MLE. With `mom`/`pwm` the likelihood is merely *evaluated at the estimate* and AIC/BIC are blank.
 
-Guided evidence without automatic selection:
+Guided evidence without automatic selection. The default run is fast: ΔAIC/ΔBIC and raw KS/AD/chi-square statistics, with `p = —` and `Bootstrap: off (p-values not calibrated)`.
 
 ```bash
-hydro-freq select my_data.csv -c flow -e mle -n 300 -s 7 -T 10 50 100 --n-bins 10
+hydro-freq select my_data.csv -c flow -e mle -T 10 50 100
+```
+
+Bootstrap p-values are opt-in and take seconds to minutes. `-w` only spreads that slow path across CPU workers; it never changes the numbers (`-j` is still JSON).
+
+```bash
+hydro-freq select my_data.csv -c flow -e mle -T 10 50 100 -n 300 -s 7 --n-bins 10 -w 4
 ```
 
 ## 5. Validate against HYFRAN
@@ -177,7 +183,7 @@ hydro-freq select my_data.csv -c flow -e mle -n 300 -s 7 -T 10 50 100 --n-bins 1
 hydro-freq hyfran --json
 ```
 
-GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.519, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
+GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.522, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
 
 The `_Numeric/` files under `Hyfran_Results/` are **hardcoded approximations**, not references.
 
@@ -226,11 +232,12 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 | Diagnostics | `... --diagnostics -n 300 -s 7 --n-bins 10` |
 | Intervals | `... --intervals --confidence-level 0.9 -n 300 -s 7` |
 | All families | `hydro-freq compare data.csv -c flow -e mle` |
-| Guided choice | `hydro-freq select data.csv -c flow -e mle -n 300 -s 7` |
+| Guided choice (fast) | `hydro-freq select data.csv -c flow -e mle` |
+| Guided choice (calibrated) | `hydro-freq select data.csv -c flow -e mle -n 300 -s 7 -w 4` |
 | HYFRAN check | `hydro-freq hyfran --json` |
 | Project | `... --save-project p.json` then `hydro-freq project run p.json` |
 | Plot | `hydro-freq plot -p out.png --plot-kind frequency data.csv -c flow` |
-| Tests | `python3 -m pytest` (519 passing) |
+| Tests | `python3 -m pytest` (522 passing) |
 
 ## 9. If something fails
 

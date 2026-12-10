@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from hydro_freq.cli import completion_script, main
@@ -77,6 +78,36 @@ def test_polished_selection_keeps_caveats_and_full_fingerprint() -> None:
     json.dumps(result.to_dict(), allow_nan=False)
 
 
+def test_fast_default_reports_raw_statistics_without_p_values() -> None:
+    result = model_selection_report(
+        SAMPLE, estimator="mle", return_periods=[10, 50], name="series", units="mm"
+    )
+    assert result.settings["n_bootstrap"] is None
+    assert result.settings["p_values_calibrated"] is False
+    assert result.settings["workers"] == 1
+    assert result.rows["ks_statistic"].notna().all()
+    assert result.rows["chi2_statistic"].notna().all()
+    assert result.rows["ks_p_value"].isna().all()
+    text = format_selection_polished(result, "fp")
+    assert "Bootstrap        off (p-values not calibrated)" in text
+    assert "GOF p-values are NOT calibrated" in text
+    assert "KS p" in text and "chi2 p" in text
+    assert format_selection(result).startswith("Guided model-selection evidence")
+    json.dumps(result.to_dict(), allow_nan=False)
+
+
+def test_workers_do_not_change_numbers() -> None:
+    kwargs = {"estimator": "mle", "n_bootstrap": 100, "random_state": 3,
+              "return_periods": [10, 100]}
+    serial = model_selection_report(SAMPLE, **kwargs)
+    parallel = model_selection_report(SAMPLE, workers=2, **kwargs)
+    pd.testing.assert_frame_equal(serial.rows, parallel.rows)
+    assert parallel.settings["workers"] == 2
+
+    with pytest.raises(ValueError, match="at least 1"):
+        model_selection_report(SAMPLE, workers=0)
+
+
 def test_polished_selection_handles_missing_information_criteria() -> None:
     result = model_selection_report(
         SAMPLE, estimator="mom", n_bootstrap=100, random_state=2
@@ -126,6 +157,14 @@ def test_cli_select_text_json_csv_and_help(
     ]) == 0
     assert capsys.readouterr().out == ""
     assert (tmp_path / "select.csv").read_text(encoding="utf-8").startswith("family,")
+
+    assert main([
+        "select", str(csv), "-c", "flow", "--units", "mm", "-T", "10", "100",
+    ]) == 0
+    out = capsys.readouterr().out
+    assert "Bootstrap        off (p-values not calibrated)" in out
+    assert "GOF p-values are NOT calibrated" in out
+    assert "—" in out
 
     assert main([
         "select", str(csv), "-c", "flow", "--units", "mm", "-n", "100",

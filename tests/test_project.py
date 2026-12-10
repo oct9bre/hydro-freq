@@ -139,6 +139,16 @@ def test_run_project_records_explicit_bin_count() -> None:
     assert result.report.diagnostics["chi2"].n_bins == 5
 
 
+def test_bootstrap_can_be_explicitly_off() -> None:
+    config = AnalysisConfig(n_bootstrap=None)
+    assert config.n_bootstrap is None
+    assert json.loads(json.dumps(config.to_dict()))["n_bootstrap"] is None
+    with pytest.raises(ValueError, match="require n_bootstrap"):
+        AnalysisConfig(n_bootstrap=None, diagnostics=True)
+    with pytest.raises(ValueError, match="require n_bootstrap"):
+        AnalysisConfig(n_bootstrap=None, intervals=True)
+
+
 def test_project_fingerprint_and_roundtrip(tmp_path: Path) -> None:
     project = Project(dataset=_dataset(), config=_config())
     same = Project(dataset=_dataset(), config=_config())

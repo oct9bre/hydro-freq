@@ -17,18 +17,20 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn, Sequence
 
+# Thousands of small optimisations run faster with one BLAS thread per process:
+# multi-threaded BLAS burns extra cores without a meaningful speed gain here,
+# and would oversubscribe the CPU when -w starts several workers.
+for _thread_var in (
+    "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS",
+    "NUMEXPR_NUM_THREADS", "FLEXIBLAS_NUM_THREADS",
+):
+    os.environ.setdefault(_thread_var, "1")
+
 from hydro_freq import distributions
 from hydro_freq.compare import DEFAULT_REFERENCE, compare_hyfran_reference, format_comparison
 from hydro_freq.data import AMSData, load_ams_csv
 from hydro_freq.estimation import ESTIMATORS
 from hydro_freq.plotting_positions import PLOTTING_POSITION_FORMULAS
-from hydro_freq.plots import (
-    plot_distribution_comparison,
-    plot_frequency_curve,
-    plot_qq,
-    plot_return_period_curve,
-    save_plot,
-)
 from hydro_freq.project import (
     AnalysisConfig,
     HydrologicalDataset,
@@ -346,9 +348,14 @@ def build_parser() -> argparse.ArgumentParser:
     _add_io_flags(select)
     _add_compare_flags(select)
     select.add_argument(
-        "-n", "--bootstrap", type=int, default=1000, help="Bootstrap replicates"
+        "-n", "--bootstrap", type=int, default=None,
+        help="Bootstrap replicates for GOF p-values (default: off; 100 minimum when given)",
     )
     select.add_argument("-s", "--seed", type=int, default=0, help="Random seed")
+    select.add_argument(
+        "-w", "--workers", type=int, default=1,
+        help="CPU workers for the bootstrap path (default: 1; does not change results)",
+    )
     select.add_argument(
         "--n-bins", type=int, default=None,
         help="Number of equal-probability chi-square bins (default: 10, or fewer for small samples)",
@@ -601,6 +608,16 @@ def _emit(text: str, args: argparse.Namespace) -> None:
 def _make_plot(values: Any, fit: Any, intervals: Any, args: argparse.Namespace, estimator: str) -> None:
     if not getattr(args, "plot", None):
         return
+    # Matplotlib is only needed for plotting; importing it at startup would add
+    # roughly half a second to every command, including --version and --help.
+    from hydro_freq.plots import (
+        plot_distribution_comparison,
+        plot_frequency_curve,
+        plot_qq,
+        plot_return_period_curve,
+        save_plot,
+    )
+
     if args.plot_kind == "frequency":
         axes = plot_frequency_curve(
             values, fit, plotting_position=getattr(args, "plotting_position", None) or "weibull",
@@ -669,6 +686,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 n_bins=bins,
                 name=project.dataset.name,
                 units=project.dataset.units,
+                workers=args.workers,
             )
             if args.json:
                 text = json.dumps(selection.to_dict(), indent=2, sort_keys=True)

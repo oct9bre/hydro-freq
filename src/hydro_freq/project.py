@@ -191,7 +191,7 @@ class AnalysisConfig:
     return_periods: tuple[float, ...] = DEFAULT_RETURN_PERIODS
     plotting_position: str | None = None
     confidence_level: float = 0.95
-    n_bootstrap: int = 1000
+    n_bootstrap: int | None = 1000
     random_state: int = 0
     diagnostics: bool = False
     intervals: bool = False
@@ -218,7 +218,13 @@ class AnalysisConfig:
         if level.ndim != 0 or not np.isfinite(level) or not 0.0 < level < 1.0:
             raise ValueError("confidence_level must be finite and between 0 and 1.")
         object.__setattr__(self, "confidence_level", float(level))
-        validate_bootstrap_settings(self.n_bootstrap, self.random_state)
+        if self.n_bootstrap is not None:
+            validate_bootstrap_settings(self.n_bootstrap, self.random_state)
+        elif self.diagnostics or self.intervals:
+            raise ValueError(
+                "diagnostics and intervals require n_bootstrap; "
+                "give an explicit integer of at least 100."
+            )
         for name in ("diagnostics", "intervals", "compare"):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} must be a boolean.")
