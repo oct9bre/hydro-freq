@@ -10,7 +10,12 @@ import pytest
 
 from hydro_freq.cli import completion_script, main
 from hydro_freq.distributions import available_families
-from hydro_freq.selection import COLUMNS, format_selection, model_selection_report
+from hydro_freq.selection import (
+    COLUMNS,
+    format_selection,
+    format_selection_polished,
+    model_selection_report,
+)
 
 SAMPLE = np.array([12.0, 15.0, 18.0, 22.0, 27.0, 31.0, 38.0, 45.0, 52.0, 60.0])
 
@@ -52,6 +57,36 @@ def test_notes_include_caveats_and_tail_guidance() -> None:
     assert format_selection(result).startswith("Guided model-selection evidence")
 
 
+def test_polished_selection_keeps_caveats_and_full_fingerprint() -> None:
+    result = model_selection_report(
+        SAMPLE, estimator="mle", n_bootstrap=100, random_state=3,
+        return_periods=[10, 50], name="my_data", units="mm",
+    )
+    assert result.settings["name"] == "my_data"
+    assert result.settings["units"] == "mm"
+    text = format_selection_polished(result, "abc123full")
+    assert text.startswith("HYDRO-FREQ — Model Selection")
+    assert "Dataset          my_data" in text
+    assert "Units            mm" in text
+    assert "Periods          10, 50 years" in text
+    assert "quantiles at the longest period (50 years)" in text
+    assert "EVIDENCE (ranked by delta AIC" in text
+    assert "Analysis fingerprint: abc123full" in text
+    assert "does not choose a distribution" in text
+    assert "chi2_low_expected_count" not in text
+    json.dumps(result.to_dict(), allow_nan=False)
+
+
+def test_polished_selection_handles_missing_information_criteria() -> None:
+    result = model_selection_report(
+        SAMPLE, estimator="mom", n_bootstrap=100, random_state=2
+    )
+    text = format_selection_polished(result, "fp")
+    assert "—" in text
+    assert "not MLE" in text
+    assert "Analysis fingerprint: fp" in text
+
+
 def test_non_mle_omits_information_criteria() -> None:
     result = model_selection_report(
         SAMPLE, estimator="mom", n_bootstrap=100, random_state=2
@@ -76,12 +111,14 @@ def test_cli_select_text_json_csv_and_help(
     csv.write_text("flow\n" + "\n".join(str(v) for v in SAMPLE) + "\n", encoding="utf-8")
 
     assert main([
-        "select", str(csv), "-c", "flow", "-n", "100", "-s", "4",
-        "-T", "10", "100", "-j",
+        "select", str(csv), "-c", "flow", "--units", "mm", "-n", "100",
+        "-s", "4", "-T", "10", "100", "-j",
     ]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert len(payload["rows"]) == len(available_families())
     assert payload["settings"]["random_state"] == 4
+    assert payload["settings"]["units"] == "mm"
+    assert payload["settings"]["name"] == "series"
 
     assert main([
         "select", str(csv), "-c", "flow", "-n", "100", "-s", "4",
@@ -89,6 +126,24 @@ def test_cli_select_text_json_csv_and_help(
     ]) == 0
     assert capsys.readouterr().out == ""
     assert (tmp_path / "select.csv").read_text(encoding="utf-8").startswith("family,")
+
+    assert main([
+        "select", str(csv), "-c", "flow", "--units", "mm", "-n", "100",
+        "-s", "4", "-T", "10", "100",
+    ]) == 0
+    out = capsys.readouterr().out
+    assert "HYDRO-FREQ — Model Selection" in out
+    assert "Units            mm" in out
+    assert "Analysis fingerprint:" in out
+    assert "chi2_low_expected_count" not in out
+
+    assert main([
+        "select", str(csv), "-c", "flow", "-n", "100", "-s", "4",
+        "-T", "10", "100", "-V",
+    ]) == 0
+    out = capsys.readouterr().out
+    assert "Guided model-selection evidence" in out
+    assert "chi2_low_expected_count" in out
 
     with pytest.raises(SystemExit) as excinfo:
         main(["select", "-h"])

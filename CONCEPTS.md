@@ -326,7 +326,7 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py`, `tests/test_hyfran_screenshots.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (507 tests at the time of writing, including
+The full suite is `python3 -m pytest` (509 tests at the time of writing, including
 the eleven tutorial notebooks).
 
 ## 12. What is deliberately absent

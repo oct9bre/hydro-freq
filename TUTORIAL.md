@@ -87,7 +87,7 @@ Distribution     Gumbel (EV1)
 Estimator        Method of Moments
 
 PARAMETERS
-Location         24.6507
+Location         24.6509
 Scale            12.7324
 
 RETURN PERIODS
@@ -347,7 +347,7 @@ print(return_period_table(fit, [2, 10, 100]).to_string(index=False))
 ```
 
 ```text
-fit: family=gumbel method=mom loc=24.6507 scale=12.7324
+fit: family=gumbel method=mom loc=24.6509 scale=12.7324
  return_period_years  non_exceedance_probability  reduced_variate  quantile
                  2.0                        0.50         0.366513 29.317249
                 10.0                        0.90         2.250367 53.303229
@@ -464,5 +464,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 507 automated tests covering every
+Run `python3 -m pytest` at any time: there are 509 automated tests covering every
 module used above, including execution of all eleven tutorial notebooks.

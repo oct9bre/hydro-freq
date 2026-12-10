@@ -7,6 +7,7 @@ and tail behaviour — and records explicit caveats so the choice can be defende
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Sequence
 
@@ -19,7 +20,7 @@ from hydro_freq.comparison import compare_distributions
 from hydro_freq.data import validate_ams
 from hydro_freq.distributions import available_families, ppf
 from hydro_freq.estimation import fit_distribution, log_likelihood_for_fit
-from hydro_freq.report import _to_jsonable
+from hydro_freq.report import _FAMILY_LABELS, _METHOD_LABELS, _to_jsonable
 
 COLUMNS = (
     "family", "n_parameters", "log_likelihood", "aic", "delta_aic",
@@ -56,6 +57,8 @@ def model_selection_report(
     random_state: int = 0,
     return_periods: Sequence[Any] | None = None,
     n_bins: int | None = None,
+    name: str | None = None,
+    units: str | None = None,
 ) -> SelectionResult:
     """Collect model-selection evidence without making the decision.
 
@@ -63,6 +66,8 @@ def model_selection_report(
     with the same estimator and sample.  KS/AD/chi-square p-values use parametric
     bootstrap with refitting and an explicit seed.  Chi-square uses equal-
     probability bins; ``n_bins`` is the explicit bin count (``None`` = default).
+    ``name`` and ``units`` are dataset metadata; they label the report and are
+    recorded in ``settings`` but never affect the calculations.
     """
     x = validate_ams(values, label="values")
     validate_bootstrap_settings(n_bootstrap, random_state)
@@ -167,6 +172,8 @@ def model_selection_report(
         "return_periods": periods.tolist(),
         "longest_period": longest,
         "families": available_families(),
+        "name": name,
+        "units": units,
     }
     return SelectionResult(rows=frame, notes=notes, settings=settings)
 
@@ -235,4 +242,74 @@ def format_selection(result: SelectionResult) -> str:
         "Notes:",
     ]
     lines.extend(f"  - {note}" for note in result.notes)
+    return "\n".join(lines)
+
+
+def _fmt(value: Any, spec: str = ".3f") -> str:
+    """Format an optional statistic, using an em dash when it is unavailable."""
+    if value is None:
+        return "—"
+    try:
+        if not math.isfinite(float(value)):
+            return "—"
+    except (TypeError, ValueError):
+        return "—"
+    return format(float(value), spec)
+
+
+def format_selection_polished(result: SelectionResult, fingerprint: str) -> str:
+    """Return the default, reader-friendly text rendering of ``result``.
+
+    :func:`format_selection` remains the complete technical rendering (the
+    CLI's ``--verbose`` mode).  This view keeps every caveat visible and always
+    prints the full fingerprint; it never changes the evidence, estimator or
+    settings.
+    """
+    settings = result.settings
+    name = settings.get("name") or "dataset"
+    units = settings.get("units")
+    method = _METHOD_LABELS.get(
+        settings["estimator"], str(settings["estimator"])
+    )
+    periods = ", ".join(f"{period:g}" for period in settings["return_periods"])
+    longest = float(settings["longest_period"])
+
+    lines = [
+        "HYDRO-FREQ — Model Selection",
+        "",
+        f"Dataset          {name}",
+        f"Observations     {settings['sample_size']}",
+    ]
+    if units:
+        lines.append(f"Units            {units}")
+    lines.extend(
+        [
+            f"Estimator        {method}",
+            f"Bootstrap        {settings['n_bootstrap']} replicates, seed "
+            f"{settings['random_state']}",
+            f"Periods          {periods} years",
+            f"Comparison       quantiles at the longest period ({longest:g} years)",
+        ]
+    )
+
+    lines.extend(
+        [
+            "",
+            f"EVIDENCE (ranked by delta AIC; quantile at T={longest:g} years)",
+            f"{'Family':<16} {'dAIC':>7} {'dBIC':>7} {'KS p':>7} "
+            f"{'AD p':>7} {'chi2 p':>7} {'Q':>10}",
+        ]
+    )
+    ranked = result.rows.sort_values("delta_aic", na_position="last")
+    for row in ranked.itertuples(index=False):
+        family = _FAMILY_LABELS.get(row.family, row.family)
+        lines.append(
+            f"{family:<16} {_fmt(row.delta_aic):>7} {_fmt(row.delta_bic):>7} "
+            f"{_fmt(row.ks_p_value):>7} {_fmt(row.ad_p_value):>7} "
+            f"{_fmt(row.chi2_p_value):>7} {_fmt(row.longest_quantile, '.2f'):>10}"
+        )
+
+    lines.extend(["", "NOTES"])
+    lines.extend(f"  - {note}" for note in result.notes)
+    lines.extend(["", f"Analysis fingerprint: {fingerprint}"])
     return "\n".join(lines)

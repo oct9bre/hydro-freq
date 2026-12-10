@@ -41,7 +41,11 @@ from hydro_freq.report import (
     format_report_text,
     report_to_dict,
 )
-from hydro_freq.selection import format_selection, model_selection_report
+from hydro_freq.selection import (
+    format_selection,
+    format_selection_polished,
+    model_selection_report,
+)
 
 VERSION = "hydro-freq 0.1.0"
 SUBCOMMANDS = ("analyze", "compare", "hyfran", "project", "plot", "select")
@@ -535,13 +539,17 @@ def main(argv: Sequence[str] | None = None) -> int:
                 random_state=seed,
                 return_periods=periods,
                 n_bins=bins,
+                name=project.dataset.name,
+                units=project.dataset.units,
             )
             if args.json:
                 text = json.dumps(selection.to_dict(), indent=2, sort_keys=True)
             elif args.format == "csv":
                 text = selection.rows.to_csv(index=False).rstrip("\n")
-            else:
+            elif getattr(args, "verbose", False):
                 text = format_selection(selection)
+            else:
+                text = format_selection_polished(selection, project.fingerprint())
             _emit(text, args)
             return 0
 

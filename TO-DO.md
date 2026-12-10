@@ -156,3 +156,10 @@ table, compact GOF/uncertainty, methodology, all caveats and the full fingerprin
 `-V` / `--verbose` restores the complete technical text; JSON/CSV output is
 unchanged. Regenerated `TUTORIAL.md`, `NERD_TUTORIAL.md`, `CHEAT_SHEET.md`,
 `presentation.md`, `README.md` and `demo.cast` so saved outputs match.
+
+Applied the same polished-default/verbose split to `hydro-freq select`: a short
+ranked evidence table with all caveats and the full fingerprint by default,
+`-V` for the full 20-column table. Dataset name and units now flow into
+`SelectionResult.settings` so `--units` is visible in text and JSON. Documented
+in `README.md` that `select` compares quantiles only at the longest requested
+return period.

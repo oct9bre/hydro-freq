@@ -233,7 +233,11 @@ Conventions:
 - Text output defaults to a short, polished summary with the full fingerprint
   and all caveats. `-V` / `--verbose` prints the complete technical report
   (reduced variate, full precision, likelihood label, all warnings). JSON and
-  CSV output are unchanged.
+  CSV output are unchanged. `select` follows the same polished/verbose split.
+- `select` compares every family at the **longest** requested return period
+  only. With `-T 5 10 30 50`, all four periods are recorded in the settings,
+  but the evidence table and the reported quantile use T = 50 years. Use
+  `analyze -T 5 10 30 50` when you need quantiles at every requested period.
 
 `-h/--help` lists all options and examples.
 

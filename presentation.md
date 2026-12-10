@@ -209,7 +209,7 @@ Same fingerprint -> same numbers. Change a seed, a bin count, one value -> diffe
 
 ## Handover
 
-- **507 automated tests** — validation, SciPy cross-checks, estimators, bootstrap, CLI and notebook execution.
+- **509 automated tests** — validation, SciPy cross-checks, estimators, bootstrap, CLI and notebook execution.
 - **11 Jupyter notebooks** — from `00_quickstart` to `10_case_study_my_data`, with saved outputs.
 - **No new dependencies** — NumPy, SciPy, Pandas, Matplotlib only.
 - **No GUI, no database, no cloud** — a Unix-style analysis engine.
