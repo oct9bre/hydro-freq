@@ -115,20 +115,21 @@ def test_bootstrap_fails_clearly_on_too_many_failed_replicates(
 
 def test_bootstrap_settings_and_statistic_validation() -> None:
     with pytest.raises(ValueError, match="Unknown statistic"):
-        bootstrap_gof_pvalue(SAMPLE, FIT, statistic="chi2", n_bootstrap=100, random_state=0)
+        bootstrap_gof_pvalue(SAMPLE, FIT, statistic="bogus", n_bootstrap=100, random_state=0)
     with pytest.raises(ValueError, match="at least 100"):
         bootstrap_gof_pvalue(SAMPLE, FIT, n_bootstrap=10, random_state=0)
     with pytest.raises(TypeError, match="explicit integer seed"):
         bootstrap_gof_pvalue(SAMPLE, FIT, n_bootstrap=100, random_state=None)  # type: ignore[arg-type]
 
 
-def test_goodness_of_fit_returns_both_statistics() -> None:
+def test_goodness_of_fit_returns_all_statistics() -> None:
     results = goodness_of_fit(SAMPLE, FIT, n_bootstrap=100, random_state=3)
-    assert set(results) == {"ks", "anderson_darling"}
+    assert set(results) == {"ks", "anderson_darling", "chi2"}
     for result in results.values():
         assert result.n_bootstrap == 100
         assert result.random_state == 3
         assert result.estimator == "mom"
+        assert result.p_value_method == "parametric bootstrap"
 
 
 def test_bootstrap_works_with_mle_fit() -> None:

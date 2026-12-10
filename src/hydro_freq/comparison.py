@@ -18,6 +18,8 @@ from hydro_freq import distributions
 from hydro_freq.data import validate_ams
 from hydro_freq.diagnostics import (
     anderson_darling_statistic,
+    chi_square_bins,
+    chi_square_statistic,
     kolmogorov_smirnov_statistic,
 )
 from hydro_freq.estimation import fit_distribution, log_likelihood_for_fit
@@ -35,6 +37,9 @@ COLUMNS = (
     "bic",
     "ks_statistic",
     "ad_statistic",
+    "chi2_statistic",
+    "chi2_n_bins",
+    "chi2_df",
 )
 
 
@@ -65,6 +70,7 @@ def compare_distributions(
         loglik = log_likelihood_for_fit(x, fit)
         maximised = estimator == "mle" and fit.log_likelihood is not None
         k = fit.n_parameters
+        bins = chi_square_bins(x, fit)
         rows.append(
             {
                 "family": family,
@@ -79,6 +85,9 @@ def compare_distributions(
                 "bic": k * np.log(x.size) - 2 * loglik if maximised else None,
                 "ks_statistic": kolmogorov_smirnov_statistic(x, fit),
                 "ad_statistic": anderson_darling_statistic(x, fit),
+                "chi2_statistic": chi_square_statistic(x, fit),
+                "chi2_n_bins": bins.n_bins,
+                "chi2_df": bins.degrees_of_freedom,
             }
         )
 

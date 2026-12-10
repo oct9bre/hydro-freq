@@ -8,9 +8,9 @@ A desktop application is a possible future direction, not part of this engine.
 
 Version 1 was Gumbel-only; v2 added GEV (`xi = 0` exactly matches Gumbel); v3
 added Normal, Log-Normal and Gamma; v7 added Pearson III, base-10 Log-Pearson
-III and three-parameter Log-Normal. All three estimators (MLE, MoM, L-moments)
-are available for every family. All v1 behaviour and the `gumbel` CLI default
-are preserved.
+III and three-parameter Log-Normal; v8 added chi-square goodness-of-fit.
+All three estimators (MLE, MoM, L-moments) are available for every family.
+All v1 behaviour and the `gumbel` CLI default are preserved.
 
 Production calculations live in importable modules under `src/hydro_freq/`.
 
@@ -70,14 +70,14 @@ Available modules:
 | `estimation/pearson3.py` | Pearson III MoM/MLE/PWM and `fit_pearson3` |
 | `estimation/logpearson3.py` | Log-Pearson III MoM/MLE/PWM in base-10 log space |
 | `estimation/lognormal3.py` | Three-parameter Log-Normal MoM/MLE/PWM |
-| `comparison.py` | Fit every family with the same estimator and compare likelihood/AIC/BIC/KS/AD |
+| `comparison.py` | Fit every family with the same estimator and compare likelihood/AIC/BIC/KS/AD/chi-square |
 | `selection.py` | Guided model-selection evidence (ΔAIC, bootstrap GOF, tail notes); never auto-selects |
 | `plots.py` | Frequency curves, return-period plots, comparison overlay and Q-Q plot (matplotlib) |
 | `project.py` | Year-aware datasets, analysis configs, versioned JSON projects, fingerprints |
 | `compare.py` | Structured comparison with a recorded reference (e.g. HYFRAN) |
 | `analysis.py` | Return-period tables, fitted observed-value probabilities |
 | `plotting_positions.py` | Weibull, Hazen, Cunnane, Gringorten empirical positions |
-| `diagnostics.py` | KS `D`, Anderson-Darling `A²`, bootstrap-calibrated p-values |
+| `diagnostics.py` | KS `D`, Anderson-Darling `A²`, chi-square `X²`, bootstrap-calibrated p-values |
 | `uncertainty.py` | Parametric-bootstrap percentile confidence intervals |
 | `report.py` | Report assembly and JSON-safe output; no statistical formulas |
 | `cli.py` | CSV input, estimator and return-period selection, text/JSON output |
@@ -243,12 +243,13 @@ Conventions:
 * Plotting positions: Weibull `i/(n+1)`, Hazen `(i-0.5)/n`,
   Cunnane `(i-0.4)/(n+0.2)`, Gringorten `(i-0.44)/(n+0.12)`. These empirical
   probabilities are not fitted probabilities.
-* Goodness-of-fit: KS `D` and Anderson-Darling `A²` are computed against the
-  fitted CDF. Because parameters come from the same sample, naive
-  `scipy.stats.kstest` p-values are **not** calibrated; p-values use a
-  parametric bootstrap that simulates from the fitted Gumbel at the observed
-  sample size, refits with the same estimator, and recomputes the statistic:
-  `p = (1 + #replicates >= observed) / (1 + successful)`.
+* Goodness-of-fit: KS `D`, Anderson-Darling `A²` and Pearson's chi-square `X²`
+  are computed against the fitted CDF. Because parameters come from the same
+  sample, naive one-sample p-values are **not** calibrated; all p-values use a
+  parametric bootstrap that simulates from the fitted distribution at the
+  observed sample size, refits with the same estimator, and recomputes the
+  statistic: `p = (1 + #replicates >= observed) / (1 + successful)`. Chi-square
+  uses explicit equal-probability bins (see below).
 * Uncertainty: bootstrap **percentile** intervals for return-period quantiles.
   Confidence level, replicate count, and integer seed are explicit; successful
   and failed replicate counts are reported. At least 100 replicates are
@@ -317,11 +318,30 @@ Conventions:
   distribution registry. With eight families and bootstrap GOF, `select` can be
   slow — use `-n 300` for exploration.
 
+### Chi-square binning and p-value (v8)
+
+* Bins are **equal-probability**: the inner edges are the fitted quantiles
+  `F⁻¹(j/k)` for `j = 1 … k−1`, so every bin has expected count `n/k` under the
+  fitted model. A value exactly on an edge goes into the bin to its right.
+* Default `k = 10`, reduced only when the sample is too small (`k ≤ n−1`) or
+  would leave fewer than one degree of freedom. Pass `--n-bins` (or `n_bins=`
+  in Python/projects) to set `k` explicitly; invalid values are rejected, never
+  silently adjusted. Stored in a project only when explicit, so older project
+  fingerprints are unchanged.
+* Degrees of freedom are `df = k − 1 − n_parameters` and are reported with the
+  statistic. The **p-value is bootstrap-calibrated**, not the asymptotic
+  `chi2.sf` value; bins are rebuilt from each refit. A `low_expected_count`
+  flag is set when `n/k < 5` (common in short AMS), where the asymptotic
+  approximation would be unreliable. Very short records (at most
+  `n_parameters + 2` observations) cannot form a valid chi-square test and fail
+  with an explicit message.
+
 ## Choosing a distribution
 
 Use `hydro-freq select …` for a **guided report**, not an automatic decision. It
 compares all families fitted by the same estimator, reports ΔAIC/ΔBIC,
-bootstrap-calibrated KS/AD p-values, the GEV shape and long-return quantiles,
+bootstrap-calibrated KS/AD/chi-square p-values, the GEV shape and long-return
+quantiles,
 and prints explicit caveats (ΔAIC < 2 ≈ tied; AD emphasises tails; high p ≠
 proof; AIC/BIC only comparable under MLE; small-sample warning). The tool never
 picks a model for you.
@@ -364,7 +384,7 @@ dataset is required.
 
 ## Limitations
 
-Chi-square goodness-of-fit is out of scope; no GUI; no HYFRAN project-file import. GEV shape is bounded to (-0.9, 2.0); Gamma shape to
+No GUI; no HYFRAN project-file import. GEV shape is bounded to (-0.9, 2.0); Gamma shape to
 (1e-3, 1e4); GEV MoM needs sample skewness inside its moment range. GEV and
 Gamma MLE use iterative optimisers with explicit convergence checks. Bootstrap
 intervals are percentile intervals, not verified HYFRAN intervals. The desktop

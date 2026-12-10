@@ -1,9 +1,17 @@
-"""Goodness-of-fit statistics and bootstrap calibration for fitted Gumbel.
+"""Goodness-of-fit statistics and bootstrap calibration for fitted distributions.
 
-Kolmogorov-Smirnov ``D`` and Anderson-Darling ``A^2`` are computed against the
-*fitted* Gumbel CDF.  Ordinary one-sample p-values are not calibrated when the
-parameters came from the same sample, so p-values use a parametric bootstrap
-that simulates from the fitted distribution and refits the same estimator.
+Kolmogorov-Smirnov ``D``, Anderson-Darling ``A^2`` and Pearson's chi-square
+``X^2`` are computed against the *fitted* distribution.  Ordinary one-sample
+p-values are not calibrated when the parameters came from the same sample, so
+all p-values use a parametric bootstrap that simulates from the fitted
+distribution and refits the same estimator.
+
+The chi-square bins are explicit: they are equal-probability bins whose inner
+edges are the fitted quantiles ``F^-1(j / k)``.  Every bin then has expected
+count ``n / k`` under the fitted model, for every supported family.  The
+reported degrees of freedom are ``k - 1 - n_parameters``; they are reported for
+transparency, but the p-value comes from the bootstrap, not the asymptotic
+chi-square distribution.
 """
 
 from __future__ import annotations
@@ -24,6 +32,12 @@ from hydro_freq.distributions.base import validate_parameters
 from hydro_freq.estimation import Fit
 
 _PROBABILITY_FLOOR = np.finfo(float).eps
+DEFAULT_N_BINS = 10
+"""Default number of equal-probability chi-square bins when not specified."""
+MIN_EXPECTED_COUNT = 5.0
+"""Below this expected count per bin, the asymptotic approximation is flagged."""
+P_VALUE_METHOD = "parametric bootstrap"
+"""Documented p-value method for every statistic in this module."""
 
 
 def kolmogorov_smirnov_statistic(
@@ -45,7 +59,7 @@ def kolmogorov_smirnov_statistic(
 def anderson_darling_statistic(
     values: Sequence[Any], fit: Fit
 ) -> float:
-    """Anderson-Darling ``A^2`` for a fitted Gumbel distribution.
+    """Anderson-Darling ``A^2`` for a fitted distribution.
 
     ``A^2 = -n - (1/n) * sum((2i-1) * [ln F_i + ln(1 - F_{n+1-i})])``.
     Probabilities are floored at machine epsilon to keep logarithms finite in
@@ -67,9 +81,119 @@ def anderson_darling_statistic(
     return float(statistic)
 
 
+@dataclass(frozen=True)
+class ChiSquareBins:
+    """Explicit equal-probability binning used by the chi-square statistic."""
+
+    edges: np.ndarray
+    """Internal bin edges (the first and last bins extend to +/- infinity)."""
+    observed: np.ndarray
+    """Observed count in each bin."""
+    expected: np.ndarray
+    """Expected count in each bin (``n / n_bins``)."""
+    n_bins: int
+    degrees_of_freedom: int
+    expected_count_per_bin: float
+    low_expected_count: bool
+
+
+def resolve_n_bins(n: int, n_parameters: int, n_bins: int | None) -> int:
+    """Resolve and validate the chi-square bin count for a fitted sample.
+
+    ``n_bins=None`` uses :data:`DEFAULT_N_BINS`, reduced only when the sample is
+    too small for that many bins or for at least one degree of freedom.  An
+    explicit ``n_bins`` is validated strictly and is never silently changed.
+    """
+    if isinstance(n_bins, bool) or not (
+        n_bins is None or isinstance(n_bins, (int, np.integer))
+    ):
+        raise TypeError("n_bins must be an integer or None.")
+    minimum = n_parameters + 2  # df = k - 1 - n_parameters >= 1
+    if n_bins is None:
+        if n <= minimum:
+            raise ValueError(
+                f"chi-square goodness-of-fit needs more than {minimum} observations "
+                f"for a {n_parameters}-parameter distribution; got n={n}."
+            )
+        return min(DEFAULT_N_BINS, n - 1)
+    bins = int(n_bins)
+    if bins < 2:
+        raise ValueError("n_bins must be at least 2.")
+    if bins >= n:
+        raise ValueError(f"n_bins={bins} must be smaller than the sample size n={n}.")
+    if bins - 1 - n_parameters < 1:
+        raise ValueError(
+            f"n_bins={bins} gives {bins - 1 - n_parameters} degrees of freedom "
+            f"for a {n_parameters}-parameter distribution; at least 1 is required."
+        )
+    return bins
+
+
+def chi_square_bins(
+    values: Sequence[Any], fit: Fit, *, n_bins: int | None = None
+) -> ChiSquareBins:
+    """Build explicit equal-probability bins under ``fit`` and count observations.
+
+    Inner edges are the fitted quantiles at ``j / n_bins``.  A value exactly on
+    an edge is assigned to the bin to its right (``searchsorted`` with
+    ``side="right"``).  Each bin has expected count ``n / n_bins`` because the
+    fitted CDF assigns probability ``1 / n_bins`` to every bin.
+    """
+    x = validate_ams(values, label="values")
+    loc, scale = validate_parameters(fit.loc, fit.scale)
+    bins = resolve_n_bins(x.size, fit.n_parameters, n_bins)
+    probabilities = np.arange(1, bins, dtype=float) / bins
+    edges = np.asarray(
+        distributions.ppf(
+            probabilities, loc, scale, fit.shape, family=fit.family
+        ),
+        dtype=float,
+    )
+    if (
+        edges.ndim != 1
+        or edges.size != bins - 1
+        or not np.all(np.isfinite(edges))
+        or not np.all(np.diff(edges) > 0.0)
+    ):
+        raise ValueError(
+            "Could not build finite, strictly increasing chi-square bin edges "
+            "from the fitted distribution; check the fitted parameters."
+        )
+    observed = np.bincount(np.searchsorted(edges, x, side="right"), minlength=bins)
+    expected = np.full(bins, x.size / bins, dtype=float)
+    degrees_of_freedom = bins - 1 - fit.n_parameters
+    return ChiSquareBins(
+        edges=edges,
+        observed=observed,
+        expected=expected,
+        n_bins=bins,
+        degrees_of_freedom=degrees_of_freedom,
+        expected_count_per_bin=float(x.size / bins),
+        low_expected_count=bool(x.size / bins < MIN_EXPECTED_COUNT),
+    )
+
+
+def chi_square_statistic(
+    values: Sequence[Any], fit: Fit, *, n_bins: int | None = None
+) -> float:
+    """Pearson's ``X^2 = sum((observed - expected)^2 / expected)`` statistic."""
+    bins = chi_square_bins(values, fit, n_bins=n_bins)
+    return float(np.sum((bins.observed - bins.expected) ** 2 / bins.expected))
+
+
+def _statistic_function(name: str) -> Any:
+    try:
+        return STATISTICS[name]
+    except (KeyError, TypeError) as exc:
+        raise ValueError(
+            f"Unknown statistic {name!r}; choose from {sorted(STATISTICS)}."
+        ) from exc
+
+
 STATISTICS = {
     "ks": kolmogorov_smirnov_statistic,
     "anderson_darling": anderson_darling_statistic,
+    "chi2": chi_square_statistic,
 }
 
 
@@ -85,45 +209,45 @@ class GOFResult:
     n_successful: int
     n_failed: int
     random_state: int
+    n_bins: int | None = None
+    degrees_of_freedom: int | None = None
+    expected_count_per_bin: float | None = None
+    low_expected_count: bool = False
+    p_value_method: str = P_VALUE_METHOD
 
 
-def bootstrap_gof_pvalue(
+def _gof_result_from_refits(
     values: Sequence[Any],
     fit: Fit,
+    statistic: str,
+    refits: Any,
+    n_bootstrap: int,
+    random_state: int,
     *,
-    statistic: str = "ks",
-    n_bootstrap: int = 1000,
-    random_state: int = 0,
+    n_bins: int | None = None,
 ) -> GOFResult:
-    """Compute a parametric-bootstrap p-value for ``statistic``.
-
-    Each replicate is simulated from the fitted Gumbel at the observed sample
-    size, refitted with ``fit.method`` (never a substitute estimator), and the
-    statistic is recomputed from that same replicate.  The p-value is
-    ``(1 + #{statistic_replicate >= statistic_observed}) / (1 + n_successful)``.
-    """
-    try:
-        statistic_function = STATISTICS[statistic]
-    except (KeyError, TypeError) as exc:
-        raise ValueError(
-            f"Unknown statistic {statistic!r}; choose from {sorted(STATISTICS)}."
-        ) from exc
-    validate_bootstrap_settings(n_bootstrap, random_state)
-
-    observed = float(statistic_function(values, fit))
-    refits = bootstrap_refits(fit, n_bootstrap, random_state)
-    ensure_enough_successes(
-        refits.replicates, n_bootstrap, context="bootstrap goodness-of-fit"
-    )
-
+    """Build one GOF result from an already generated set of bootstrap refits."""
+    statistic_function = _statistic_function(statistic)
+    kwargs = {"n_bins": n_bins} if statistic == "chi2" else {}
+    observed = float(statistic_function(values, fit, **kwargs))
     replicate_statistics = np.array(
         [
-            statistic_function(sample, refit)
+            float(statistic_function(sample, refit, **kwargs))
             for sample, refit in refits.replicates
         ]
     )
     extreme = int(np.count_nonzero(replicate_statistics >= observed))
     p_value = (1.0 + extreme) / (1.0 + len(refits.replicates))
+
+    metadata: dict[str, Any] = {}
+    if statistic == "chi2":
+        bins = chi_square_bins(values, fit, n_bins=n_bins)
+        metadata = {
+            "n_bins": bins.n_bins,
+            "degrees_of_freedom": bins.degrees_of_freedom,
+            "expected_count_per_bin": bins.expected_count_per_bin,
+            "low_expected_count": bins.low_expected_count,
+        }
     return GOFResult(
         statistic=statistic,
         statistic_value=observed,
@@ -133,6 +257,41 @@ def bootstrap_gof_pvalue(
         n_successful=len(refits.replicates),
         n_failed=refits.n_failed,
         random_state=random_state,
+        **metadata,
+    )
+
+
+def bootstrap_gof_pvalue(
+    values: Sequence[Any],
+    fit: Fit,
+    *,
+    statistic: str = "ks",
+    n_bootstrap: int = 1000,
+    random_state: int = 0,
+    n_bins: int | None = None,
+) -> GOFResult:
+    """Compute a parametric-bootstrap p-value for ``statistic``.
+
+    Each replicate is simulated from the fitted distribution at the observed
+    sample size, refitted with ``fit.method`` (never a substitute estimator),
+    and the statistic is recomputed from that same replicate.  The p-value is
+    ``(1 + #{statistic_replicate >= statistic_observed}) / (1 + n_successful)``.
+    ``n_bins`` applies only to ``"chi2"`` and controls its explicit binning.
+    """
+    _statistic_function(statistic)
+    validate_bootstrap_settings(n_bootstrap, random_state)
+    refits = bootstrap_refits(fit, n_bootstrap, random_state)
+    ensure_enough_successes(
+        refits.replicates, n_bootstrap, context="bootstrap goodness-of-fit"
+    )
+    return _gof_result_from_refits(
+        values,
+        fit,
+        statistic,
+        refits,
+        n_bootstrap,
+        random_state,
+        n_bins=n_bins,
     )
 
 
@@ -142,15 +301,28 @@ def goodness_of_fit(
     *,
     n_bootstrap: int = 1000,
     random_state: int = 0,
+    n_bins: int | None = None,
 ) -> dict[str, GOFResult]:
-    """Compute KS and Anderson-Darling results with identical bootstrap settings."""
+    """Compute KS, Anderson-Darling and chi-square with identical bootstrap settings.
+
+    One set of refits is shared by all statistics.  Because each statistic uses
+    the same seed and sample size, this gives exactly the same KS/AD results as
+    generating refits separately, without tripling the refit cost.
+    """
+    validate_bootstrap_settings(n_bootstrap, random_state)
+    refits = bootstrap_refits(fit, n_bootstrap, random_state)
+    ensure_enough_successes(
+        refits.replicates, n_bootstrap, context="bootstrap goodness-of-fit"
+    )
     return {
-        name: bootstrap_gof_pvalue(
+        name: _gof_result_from_refits(
             values,
             fit,
-            statistic=name,
-            n_bootstrap=n_bootstrap,
-            random_state=random_state,
+            name,
+            refits,
+            n_bootstrap,
+            random_state,
+            n_bins=n_bins,
         )
         for name in STATISTICS
     }

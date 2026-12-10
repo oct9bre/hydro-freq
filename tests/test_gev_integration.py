@@ -85,7 +85,9 @@ def test_gev_bootstrap_gof_is_reproducible() -> None:
     assert first.n_bootstrap == 100
     assert first.n_successful + first.n_failed == 100
     assert 0.0 < first.p_value <= 1.0
-    assert goodness_of_fit(SAMPLE, FIT, **kwargs).keys() == {"ks", "anderson_darling"}
+    assert goodness_of_fit(SAMPLE, FIT, **kwargs).keys() == {
+        "ks", "anderson_darling", "chi2"
+    }
 
 
 def test_gev_bootstrap_intervals_are_ordered_and_reproducible() -> None:

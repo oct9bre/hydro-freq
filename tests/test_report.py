@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 
+from hydro_freq.diagnostics import goodness_of_fit
 from hydro_freq.data import AMSData
 from hydro_freq.estimation.gumbel import (
     log_likelihood,
@@ -73,6 +74,15 @@ def test_text_report_contains_core_sections() -> None:
     assert "Return periods:" in text
     assert "loc:" in text and "scale:" in text
     assert "Warnings:" in text
+
+
+def test_text_report_shows_chi_square_binning() -> None:
+    fit = method_of_moments(SAMPLE)
+    diagnostics = goodness_of_fit(SAMPLE, fit, n_bootstrap=100, random_state=3)
+    report = build_report(DATA, fit, diagnostics_results=diagnostics)
+    text = format_report_text(report)
+    assert "chi2: statistic=" in text
+    assert "bins=" in text and "df=" in text
 
 
 def test_exclusion_warning_and_plotting_positions() -> None:

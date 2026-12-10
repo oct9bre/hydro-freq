@@ -18,7 +18,7 @@ For T = [2, 5, 10, 20, 50, 100], verify q = 1 - 1/T, quantiles against Gumbel PP
 Verify exact probabilities for a small known sample for Weibull, Hazen, Cunnane, and Gringorten. Check ordering and bounds.
 
 ## Diagnostics and bootstrap
-Check KS/AD statistics, fixed-seed reproducibility, refitting per replicate, and failed-replicate accounting. Do not assert a bootstrap p-value without fixing sample, seed, replicate count, and algorithm.
+Check KS/AD/chi-square statistics, explicit chi-square binning and degrees of freedom, fixed-seed reproducibility, refitting per replicate, and failed-replicate accounting. Do not assert a bootstrap p-value without fixing sample, seed, replicate count, and algorithm.
 
 ## Confidence intervals
 Check ordered bounds, reproducibility, valid confidence-level checks, and handling of insufficient successful fits.

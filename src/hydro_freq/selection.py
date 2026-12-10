@@ -24,8 +24,9 @@ from hydro_freq.report import _to_jsonable
 COLUMNS = (
     "family", "n_parameters", "log_likelihood", "aic", "delta_aic",
     "bic", "delta_bic", "ks_statistic", "ks_p_value", "ad_statistic",
-    "ad_p_value", "shape", "longest_period", "longest_quantile",
-    "n_successful", "n_failed",
+    "ad_p_value", "chi2_statistic", "chi2_p_value", "chi2_df",
+    "chi2_n_bins", "chi2_low_expected_count", "shape", "longest_period",
+    "longest_quantile", "n_successful", "n_failed",
 )
 
 
@@ -54,12 +55,14 @@ def model_selection_report(
     n_bootstrap: int = 1000,
     random_state: int = 0,
     return_periods: Sequence[Any] | None = None,
+    n_bins: int | None = None,
 ) -> SelectionResult:
     """Collect model-selection evidence without making the decision.
 
     Information criteria are filled only for MLE, so all families are compared
-    with the same estimator and sample.  KS/AD p-values use parametric bootstrap
-    with refitting and an explicit seed.
+    with the same estimator and sample.  KS/AD/chi-square p-values use parametric
+    bootstrap with refitting and an explicit seed.  Chi-square uses equal-
+    probability bins; ``n_bins`` is the explicit bin count (``None`` = default).
     """
     x = validate_ams(values, label="values")
     validate_bootstrap_settings(n_bootstrap, random_state)
@@ -86,15 +89,25 @@ def model_selection_report(
 
         try:
             gof = goodness_of_fit(
-                x, fit, n_bootstrap=n_bootstrap, random_state=random_state
+                x,
+                fit,
+                n_bootstrap=n_bootstrap,
+                random_state=random_state,
+                n_bins=n_bins,
             )
             ks = gof["ks"]
             ad = gof["anderson_darling"]
+            chi = gof["chi2"]
             gof_values: dict[str, Any] = {
                 "ks_statistic": ks.statistic_value,
                 "ks_p_value": ks.p_value,
                 "ad_statistic": ad.statistic_value,
                 "ad_p_value": ad.p_value,
+                "chi2_statistic": chi.statistic_value,
+                "chi2_p_value": chi.p_value,
+                "chi2_df": chi.degrees_of_freedom,
+                "chi2_n_bins": chi.n_bins,
+                "chi2_low_expected_count": chi.low_expected_count,
                 "n_successful": ks.n_successful,
                 "n_failed": ks.n_failed,
             }
@@ -105,6 +118,11 @@ def model_selection_report(
                 "ks_p_value": None,
                 "ad_statistic": None,
                 "ad_p_value": None,
+                "chi2_statistic": None,
+                "chi2_p_value": None,
+                "chi2_df": None,
+                "chi2_n_bins": None,
+                "chi2_low_expected_count": None,
                 "n_successful": 0,
                 "n_failed": n_bootstrap,
             }
@@ -145,6 +163,7 @@ def model_selection_report(
         "estimator": estimator,
         "n_bootstrap": n_bootstrap,
         "random_state": random_state,
+        "n_bins": n_bins,
         "return_periods": periods.tolist(),
         "longest_period": longest,
         "families": available_families(),

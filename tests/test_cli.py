@@ -63,12 +63,26 @@ def test_optional_sections(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
     assert len(payload["plotting_positions"]) == 8
-    assert set(payload["diagnostics"]) == {"ks", "anderson_darling"}
+    assert set(payload["diagnostics"]) == {"ks", "anderson_darling", "chi2"}
     assert payload["diagnostics"]["ks"]["n_bootstrap"] == 100
     assert payload["diagnostics"]["ks"]["random_state"] == 7
     assert payload["quantile_intervals"]["confidence_level"] == 0.9
     assert payload["quantile_intervals"]["n_successful"] == 100
     assert any("HYFRAN" in warning for warning in payload["warnings"])
+
+
+def test_cli_chi_square_bin_count(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code = main([
+        _csv(tmp_path), "--value-column", "flow",
+        "--diagnostics", "--bootstrap", "100", "--seed", "7",
+        "--n-bins", "5", "--json",
+    ])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    chi = payload["diagnostics"]["chi2"]
+    assert chi["n_bins"] == 5
+    assert chi["degrees_of_freedom"] == 5 - 1 - 2
+    assert chi["p_value_method"] == "parametric bootstrap"
 
 
 def test_normal_distribution_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -97,6 +111,7 @@ def test_invalid_estimator_exits_via_argparse(
         ["--value-column", "missing"],
         ["--return-periods", "1", "2"],
         ["--diagnostics", "--bootstrap", "5"],
+        ["--diagnostics", "--n-bins", "1"],
     ],
 )
 def test_errors_go_to_stderr_without_stdout_output(

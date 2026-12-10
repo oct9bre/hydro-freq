@@ -23,7 +23,7 @@ A practical checklist for building and verifying the first distribution (**Gumbe
 
 - [x] **Empirical plotting positions:** Rank observations ascending and compute empirical non-exceedance probabilities using standard formulas (Weibull $\frac{i}{n+1}$, Hazen $\frac{i - 0.5}{n}$, Cunnane $\frac{i - 0.4}{n + 0.2}$, or Gringorten $\frac{i - 0.44}{n + 0.12}$).
 - [x] **Kolmogorov-Smirnov (KS) test:** (bootstrap-calibrated p-value, not naive `kstest` p-value) Compare empirical CDF against the fitted Gumbel CDF and report the maximum deviation statistic $D$ and $p$-value.
-- [x] **Secondary fit check (Chi-square / Anderson-Darling):** Anderson-Darling statistic with bootstrap-calibrated p-value implemented; Chi-square is explicitly out of scope for v1 per `SPEC.md`.
+- [x] **Secondary fit check (Chi-square / Anderson-Darling):** Anderson-Darling statistic with bootstrap-calibrated p-value; chi-square added in v8 with explicit equal-probability bins, reported degrees of freedom and a bootstrap-calibrated p-value.
 
 ---
 
@@ -94,4 +94,16 @@ Log-Pearson III (Pearson III on log10 x) and three-parameter Log-Normal (free
 threshold). Each has verified distribution functions and MLE/MoM/L-moment
 estimators. Quantiles and reduced variates now dispatch by family so log
 families use log-space z-scores. Registry-driven `compare`, `select`, `plot`
-and CLI lists extended automatically. Chi-square GOF is still not implemented.
+and CLI lists extended automatically.
+
+## v8 status — chi-square goodness-of-fit
+
+Added Pearson's chi-square to `diagnostics.py` alongside KS/AD. Bins are
+equal-probability with inner edges at fitted quantiles `F^-1(j/k)`, so expected
+counts are `n/k`; a value on an edge goes to the bin on its right. Default
+`k = 10`, reduced only for short samples or to keep `df >= 1`; an explicit
+`--n-bins` / `n_bins` is validated strictly and stored in projects only when
+set. Degrees of freedom `k - 1 - n_parameters` are reported, but the p-value is
+parametric-bootstrap calibrated (same estimator and seed), not `chi2.sf`.
+All three statistics share one set of bootstrap refits. Comparison, selection,
+reports and CLI expose the new columns/flags.

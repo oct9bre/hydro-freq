@@ -114,7 +114,12 @@ def _add_analysis_flags(
     )
     if include_diagnostics:
         parser.add_argument(
-            "--diagnostics", action="store_true", help="Include KS/AD bootstrap p-values"
+            "--diagnostics", action="store_true",
+            help="Include KS/AD/chi-square bootstrap p-values",
+        )
+        parser.add_argument(
+            "--n-bins", type=int, default=None,
+            help="Number of equal-probability chi-square bins (default: 10, or fewer for small samples)",
         )
     parser.add_argument(
         "--intervals", action="store_true", help="Include bootstrap percentile intervals"
@@ -213,6 +218,10 @@ def build_parser() -> argparse.ArgumentParser:
         "-n", "--bootstrap", type=int, default=1000, help="Bootstrap replicates"
     )
     select.add_argument("-s", "--seed", type=int, default=0, help="Random seed")
+    select.add_argument(
+        "--n-bins", type=int, default=None,
+        help="Number of equal-probability chi-square bins (default: 10, or fewer for small samples)",
+    )
     return parser
 
 
@@ -228,7 +237,7 @@ def completion_script(shell: str) -> str:
             f"  local subs='{subs}' fam='{families}' est='{estimators}'\n"
             "  case $COMP_CWORD in\n"
             "    1) COMPREPLY=($(compgen -W \"$subs --help --version --color --print-completion\" -- \"$cur\")) ;;\n"
-            "    *) COMPREPLY=($(compgen -W \"$fam $est --value-column --return-periods --bootstrap --seed --project --save-project --output --json --format --plot --plot-kind\" -- \"$cur\")) ;;\n"
+            "    *) COMPREPLY=($(compgen -W \"$fam $est --value-column --return-periods --bootstrap --seed --n-bins --project --save-project --output --json --format --plot --plot-kind\" -- \"$cur\")) ;;\n"
             "  esac\n"
             "}\ncomplete -F _hydro_freq hydro-freq\n"
         )
@@ -236,7 +245,7 @@ def completion_script(shell: str) -> str:
         return (
             "#compdef hydro-freq\n"
             f"_arguments '1:command:({subs})' "
-            f"'*:option:(--value-column --return-periods --bootstrap --seed --project "
+            f"'*:option:(--value-column --return-periods --bootstrap --seed --n-bins --project "
             "--save-project --output --json --format --plot --plot-kind)'\n"
         )
     return (
@@ -311,6 +320,7 @@ def _config(args: argparse.Namespace, *, compare: bool = False) -> AnalysisConfi
         diagnostics=getattr(args, "diagnostics", False),
         intervals=getattr(args, "intervals", False),
         compare=compare or getattr(args, "compare", False),
+        n_bins=getattr(args, "n_bins", None),
     )
 
 
@@ -486,6 +496,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 periods: Sequence[float] | None = project.config.return_periods
                 replicates = project.config.n_bootstrap
                 seed = project.config.random_state
+                bins = project.config.n_bins
             else:
                 project = _project_from_csv(args)
                 values = project.dataset.values
@@ -493,12 +504,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 periods = args.return_periods
                 replicates = args.bootstrap
                 seed = args.seed
+                bins = args.n_bins
             selection = model_selection_report(
                 values,
                 estimator=estimator,
                 n_bootstrap=replicates,
                 random_state=seed,
                 return_periods=periods,
+                n_bins=bins,
             )
             if args.json:
                 text = json.dumps(selection.to_dict(), indent=2, sort_keys=True)

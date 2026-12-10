@@ -200,18 +200,23 @@ The table is appended to the normal report:
 
 ```text
 Distribution comparison (AIC/BIC only when the estimator is MLE):
-   family method  n_parameters       loc     scale    shape  log_likelihood likelihood_label       aic       bic  ks_statistic  ad_statistic
-    gamma    mle             2  0.000000  7.772463 4.117100      -40.910932        maximised 85.821864 86.427034      0.114257      0.184152
-      gev    mle             3 24.360154 12.209888 0.041708      -41.128743        maximised 88.257486 89.165241      0.122632      0.202466
-   gumbel    mle             2 24.636922 12.453431 0.000000      -41.132451        maximised 86.264902 86.870072      0.122896      0.207438
-lognormal    mle             2  0.000000 28.202291 0.515214      -40.951693        maximised 85.903385 86.508555      0.118623      0.188350
-   normal    mle             2 32.000000 15.491933 0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191
+     family method  n_parameters       loc     scale     shape  log_likelihood likelihood_label       aic       bic  ks_statistic  ad_statistic  chi2_statistic  chi2_n_bins  chi2_df
+      gamma    mle             2  0.000000  7.772463  4.117100      -40.910932        maximised 85.821864 86.427034      0.114257      0.184152             2.6            9        6
+        gev    mle             3 24.360154 12.209888  0.041708      -41.128743        maximised 88.257486 89.165241      0.122632      0.202466             2.6            9        5
+     gumbel    mle             2 24.636922 12.453431  0.000000      -41.132451        maximised 86.264902 86.870072      0.122896      0.207438             2.6            9        6
+  lognormal    mle             2  0.000000 28.202291  0.515214      -40.951693        maximised 85.903385 86.508555      0.118623      0.188350             2.6            9        6
+ lognormal3    mle             3  3.775132 23.782868  0.609926      -40.934867        maximised 87.869734 88.777489      0.124670      0.194559             2.6            9        5
+logpearson3    mle             3  1.450284  0.272094 -1.509085      -40.729203        maximised 87.458407 88.366162      0.139490      0.252562             0.8            9        5
+     normal    mle             2 32.000000 15.491933  0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191             2.6            9        6
+   pearson3    mle             3 32.000000 15.491933  0.419089      -41.311126        maximised 88.622251 89.530006      0.127875      0.217314             2.6            9        5
 ```
 
 Lower AIC/BIC is better, but **AIC/BIC are comparable only when every model
 was fitted by MLE on the same sample**. With ten observations the differences
-are tiny; do not read too much into ranking. KS and AD show how far each fitted
-curve sits from the data — here all are similar.
+are tiny; do not read too much into ranking. KS, AD and chi-square show how far
+each fitted curve sits from the data — here all are similar. The chi-square
+columns also show the bins used (`chi2_n_bins`) and degrees of freedom
+(`chi2_df = bins − 1 − parameters`).
 
 ### Choosing a model (guided, not automatic)
 
@@ -220,7 +225,7 @@ python3 -m hydro_freq.cli select tutorial.csv -c flow -e mle \
     -n 300 -s 7 -T 10 50 100
 ```
 
-This prints ΔAIC/ΔBIC, bootstrap-calibrated KS/AD p-values, the GEV shape and
+This prints ΔAIC/ΔBIC, bootstrap-calibrated KS/AD/chi-square p-values, the GEV shape and
 long-return quantiles, plus explicit caveats. It **does not pick a model**.
 A sensible decision process:
 
@@ -244,13 +249,21 @@ python3 -m hydro_freq.cli tutorial.csv --value-column flow \
 Goodness of fit (bootstrap-calibrated):
   ks: statistic=0.116888, p=0.983389 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom)
   anderson_darling: statistic=0.191065, p=0.906977 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom)
+  chi2: statistic=2.6, p=0.986711 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom, bins=9, df=6, expected<5)
 ```
 
 The high p-values mean the observed distance is *smaller* than almost all
 distances from 300 simulated histories — no evidence against the fit. They are
 **not** naive `scipy.stats.kstest` p-values: each replicate is simulated from
-the fitted Gumbel, refitted with the same estimator, and compared. The seed and
-replicate count are printed so you can reproduce the result exactly.
+the fitted distribution, refitted with the same estimator, and compared. The
+seed and replicate count are printed so you can reproduce the result exactly.
+
+Chi-square uses equal-probability bins: inner edges are fitted quantiles, so
+each bin has expected count `n/k`. With ten observations there are nine bins
+and only about one observation per bin, hence `expected<5` in the output — the
+bootstrap p-value is still valid, but a textbook chi-square table value would
+not be. Use `--n-bins 5` to set the bin count explicitly; it is recorded in a
+saved project only when you set it.
 
 ## 8. Quantify uncertainty
 
@@ -326,10 +339,12 @@ fit: family=gumbel method=mom loc=24.6507 scale=12.7324
 ```python
 print(compare_distributions(ams, estimator="mle")[["family", "aic", "ks_statistic"]].to_string(index=False))
 
-gof = goodness_of_fit(ams, fit, n_bootstrap=300, random_state=7)
+gof = goodness_of_fit(ams, fit, n_bootstrap=300, random_state=7, n_bins=5)
 for name, result in gof.items():
     print(name, round(result.statistic_value, 6), round(result.p_value, 6),
           result.n_successful, result.n_failed)
+    if result.n_bins is not None:
+        print("  chi-square bins:", result.n_bins, "df:", result.degrees_of_freedom)
 
 ci = bootstrap_quantile_intervals(
     fit, [10, 100], confidence_level=0.9, n_bootstrap=300, random_state=7
@@ -426,5 +441,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 448 automated tests covering every
+Run `python3 -m pytest` at any time: there are 481 automated tests covering every
 module used above.

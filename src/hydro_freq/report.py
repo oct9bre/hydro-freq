@@ -240,12 +240,17 @@ def format_report_text(report: AnalysisReport) -> str:
         lines.append("")
         lines.append("Goodness of fit (bootstrap-calibrated):")
         for name, result in report.diagnostics.items():
+            extra = ""
+            if result.n_bins is not None:
+                extra = f", bins={result.n_bins}, df={result.degrees_of_freedom}"
+                if result.low_expected_count:
+                    extra += ", expected<5"
             lines.append(
                 f"  {name}: statistic={result.statistic_value:.6g}, "
                 f"p={result.p_value:.6g} "
                 f"(bootstrap n={result.n_bootstrap}, successful={result.n_successful}, "
                 f"failed={result.n_failed}, seed={result.random_state}, "
-                f"refit={result.estimator})"
+                f"refit={result.estimator}{extra})"
             )
 
     if report.quantile_intervals is not None:

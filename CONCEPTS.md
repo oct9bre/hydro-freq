@@ -109,13 +109,13 @@ form is an alias for `analyze`. Colour is off unless on a TTY, and never in JSON
 | `estimation/pearson3.py` | Pearson III MoM/MLE/PWM and `Pearson3Fit`. |
 | `estimation/logpearson3.py` | Base-10 Log-Pearson III estimators in log space. |
 | `estimation/lognormal3.py` | Three-parameter Log-Normal MoM/MLE/PWM. |
-| `comparison.py` | Fit every family the same way and show likelihood, AIC/BIC and KS/AD side by side. |
+| `comparison.py` | Fit every family the same way and show likelihood, AIC/BIC and KS/AD/chi-square side by side. |
 | `selection.py` | Guided model-selection evidence with caveats; never auto-selects a distribution. |
 | `plots.py` | Turn fits/tables into Matplotlib axes; no formulas, no `show()`. |
 | `project.py` | Year-aware datasets, stored analysis settings, JSON save/load and fingerprints. |
 | `analysis.py` | Return-period tables and fitted probabilities for observed values. |
 | `plotting_positions.py` | Empirical probabilities from ranks (Weibull, Hazen, Cunnane, Gringorten). |
-| `diagnostics.py` | KS and AD statistics plus bootstrap-calibrated p-values. |
+| `diagnostics.py` | KS, AD and chi-square statistics plus bootstrap-calibrated p-values. |
 | `uncertainty.py` | Bootstrap percentile confidence intervals for quantiles. |
 | `_bootstrap.py` | Shared simulation/refit machinery and failure accounting. |
 | `report.py` | Format results as text or JSON-safe dictionaries. |
@@ -154,9 +154,9 @@ GEV adds a shape parameter `xi`: `xi = 0` is Gumbel; `xi > 0` gives a heavier
 tail, so long-return-period estimates become larger. **SciPy's `genextreme`
 uses `c = -xi`** — this sign conversion is handled and tested.
 
-### KS and Anderson–Darling, and why we simulate
+### KS, Anderson–Darling, chi-square, and why we simulate
 
-KS and AD measure how far the data sit from the fitted curve. But the curve was
+KS, AD and chi-square measure how far the data sit from the fitted curve. But the curve was
 fitted to those very data, so the usual textbook p-values are too optimistic.
 Hydro-Freq therefore:
 
@@ -168,7 +168,17 @@ Hydro-Freq therefore:
    extreme as the real one.
 
 That count gives the p-value. Random seed and replicate count are always
-explicit, so results are reproducible.
+explicit, so results are reproducible. All three statistics share one set of
+refits, so adding chi-square does not change the KS/AD numbers or triple the
+work.
+
+Chi-square compares counts in bins rather than sorted values. Hydro-Freq uses
+**equal-probability bins**: the inner edges are fitted quantiles `F⁻¹(j/k)`, so
+each bin has expected count `n/k` under the fitted model. The default is ten
+bins, reduced only for short samples; `--n-bins` sets it explicitly and invalid
+requests are rejected. Its degrees of freedom are `k − 1 − n_parameters`, but
+the reported p-value is the bootstrap one, not the textbook chi-square table
+value. Short samples set `low_expected_count=True` because `n/k < 5`.
 
 ### Confidence intervals the same way
 
@@ -258,7 +268,7 @@ it never chooses a distribution for you, and AIC/BIC appear only for MLE.
 ## 8. Choosing a distribution
 
 `hydro-freq select ...` does not decide for you. It fits every family with the
-same estimator, shows ΔAIC/ΔBIC, bootstrap-calibrated KS/AD p-values, the GEV
+same estimator, shows ΔAIC/ΔBIC, bootstrap-calibrated KS/AD/chi-square p-values, the GEV
 shape and long-return quantiles, then lists caveats: ΔAIC < 2 means essentially
 tied, AD emphasises the tails, a high p-value is not proof, information criteria
 are only comparable under MLE on the same sample, and small samples cannot
@@ -307,17 +317,17 @@ with other analysis options is an error, so settings cannot be silently changed.
 | projects/reproducibility | `tests/test_project.py` |
 | return periods | `tests/test_analysis.py`, `tests/test_gev_integration.py` |
 | plotting positions | `tests/test_plotting_positions.py` |
-| KS/AD/bootstrap p-values | `tests/test_diagnostics.py` |
+| KS/AD/chi-square and bootstrap p-values | `tests/test_diagnostics.py`, `tests/test_diagnostics_chisquare.py` |
 | confidence intervals | `tests/test_uncertainty.py` |
 | report/CLI | `tests/test_report.py`, `tests/test_cli.py`, `tests/test_cli_unix.py` |
 | HYFRAN comparison | `tests/test_compare_hyfran.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (448 tests at the time of writing).
+The full suite is `python3 -m pytest` (481 tests at the time of writing).
 
 ## 12. What is deliberately absent
 
-Chi-square goodness-of-fit, GUI/TUI, GIS, database or web features, HYFRAN
+GUI/TUI, GIS, database or web features, HYFRAN
 project-file import, and automatic distribution selection. Plots are available
 as files/axes via `plots.py`, but there is no interactive graphical application. GEV shape is bounded to `(-0.9, 2.0)` for numerical
 stability. Bootstrap intervals are percentile intervals, not verified HYFRAN

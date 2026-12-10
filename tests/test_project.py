@@ -103,6 +103,8 @@ def test_load_dataset_csv_with_inclusion(tmp_path: Path) -> None:
         {"n_bootstrap": 5},
         {"random_state": None},
         {"diagnostics": "yes"},
+        {"n_bins": "5"},
+        {"n_bins": 1},
     ],
 )
 def test_config_validates_settings(changes: dict[str, object]) -> None:
@@ -116,6 +118,25 @@ def test_config_dict_roundtrip_and_backward_compatibility() -> None:
     payload = config.to_dict()
     payload.pop("compare")
     assert AnalysisConfig.from_dict(payload).compare is False
+
+
+def test_config_n_bins_is_recorded_only_when_explicit() -> None:
+    default = _config()
+    assert "n_bins" not in default.to_dict()
+    explicit = _config(n_bins=5)
+    assert explicit.to_dict()["n_bins"] == 5
+    assert AnalysisConfig.from_dict(explicit.to_dict()) == explicit
+    assert AnalysisConfig.from_dict(default.to_dict()) == default
+    default_project = Project(dataset=_dataset(), config=default)
+    explicit_project = Project(dataset=_dataset(), config=explicit)
+    assert default_project.fingerprint() != explicit_project.fingerprint()
+
+
+def test_run_project_records_explicit_bin_count() -> None:
+    config = _config(estimator="mle", diagnostics=True, n_bins=5)
+    result = run_project(Project(dataset=_dataset(), config=config))
+    assert result.report.diagnostics is not None
+    assert result.report.diagnostics["chi2"].n_bins == 5
 
 
 def test_project_fingerprint_and_roundtrip(tmp_path: Path) -> None:

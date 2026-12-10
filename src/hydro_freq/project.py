@@ -196,6 +196,7 @@ class AnalysisConfig:
     diagnostics: bool = False
     intervals: bool = False
     compare: bool = False
+    n_bins: int | None = None
 
     def __post_init__(self) -> None:
         if self.family not in available_families():
@@ -221,9 +222,14 @@ class AnalysisConfig:
         for name in ("diagnostics", "intervals", "compare"):
             if not isinstance(getattr(self, name), bool):
                 raise TypeError(f"{name} must be a boolean.")
+        if self.n_bins is not None:
+            if isinstance(self.n_bins, bool) or not isinstance(self.n_bins, int):
+                raise TypeError("n_bins must be an integer or None.")
+            if self.n_bins < 2:
+                raise ValueError("n_bins must be at least 2.")
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "family": self.family,
             "estimator": self.estimator,
             "return_periods": list(self.return_periods),
@@ -235,6 +241,10 @@ class AnalysisConfig:
             "intervals": self.intervals,
             "compare": self.compare,
         }
+        # Omit the default so older projects keep their original fingerprint.
+        if self.n_bins is not None:
+            payload["n_bins"] = self.n_bins
+        return payload
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "AnalysisConfig":
@@ -322,6 +332,7 @@ def run_project(project: Project) -> AnalysisResult:
             fit,
             n_bootstrap=config.n_bootstrap,
             random_state=config.random_state,
+            n_bins=config.n_bins,
         )
         if config.diagnostics
         else None

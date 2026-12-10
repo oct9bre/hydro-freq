@@ -40,7 +40,7 @@ The agent may simplify this layout if justified. Do not create empty modules.
 - `estimation/gumbel.py`: separate `method_of_moments`, `maximum_likelihood`, `probability_weighted_moments`; consistent result structure with `loc`, `scale`, `method`.
 - `analysis.py`: return-period tables and observed-value probabilities.
 - `plotting_positions.py`: named empirical plotting-position formulas.
-- `diagnostics.py`: KS/AD statistics and bootstrap calibration.
+- `diagnostics.py`: KS/AD/chi-square statistics and bootstrap calibration.
 - `uncertainty.py`: parametric-bootstrap quantile confidence intervals.
 - `report.py`: assemble report and JSON-safe output; no statistical formulas.
 

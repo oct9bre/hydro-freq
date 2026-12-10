@@ -82,7 +82,9 @@ Implement:
 
 Because parameters are estimated from the same sample, ordinary one-sample KS/AD p-values are not generally calibrated. Provide approximate parametric-bootstrap p-values: simulate from fitted Gumbel, refit the same estimator to each replicate, and recompute the statistic. Replicate count and random seed must be explicit. Report bootstrap settings. Do not present naive `scipy.stats.kstest` p-values as calibrated for fitted parameters.
 
-Chi-square is not required in v1.
+Chi-square was not required in v1; v8 added it as an extension with explicit
+equal-probability bins, reported degrees of freedom and the same
+parametric-bootstrap p-value method described above.
 
 ## 8. Quantile uncertainty
 Use parametric-bootstrap percentile confidence intervals:
