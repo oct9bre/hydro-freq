@@ -3,6 +3,9 @@
 You do not need to read every file to understand this project. This guide explains
 what the code is *for*, what each piece does, and how the pieces connect. The
 exact rules and conventions are in `SPEC.md`; this is the friendly version.
+For a step-by-step interactive version, start with the
+[notebook tutorial](notebooks/README.md) — `00_quickstart.ipynb` assumes no
+background at all.
 
 ## 1. The big picture
 
@@ -323,7 +326,8 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py`, `tests/test_hyfran_screenshots.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (491 tests at the time of writing).
+The full suite is `python3 -m pytest` (504 tests at the time of writing, including
+the ten tutorial notebooks).
 
 ## 12. What is deliberately absent
 

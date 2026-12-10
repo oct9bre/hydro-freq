@@ -4,6 +4,11 @@ A hands-on walkthrough from a raw CSV to a complete, reproducible flood-frequenc
 analysis. Every command and code snippet below was executed; the outputs shown are
 real. For the *why* behind the numbers, read [`CONCEPTS.md`](CONCEPTS.md) afterwards.
 
+**Prefer interactive lessons?** Use the [notebook tutorial](notebooks/README.md):
+start with `notebooks/00_quickstart.ipynb`, then follow the numbered series through
+every distribution, estimator, diagnostic and CLI command. The notebooks have
+saved outputs, so they can also be read without running any code.
+
 ## 1. Before you start
 
 You need Python 3.10+ with NumPy, SciPy, Pandas and Matplotlib. No virtual
@@ -435,11 +440,12 @@ print(result.fingerprint)
 
 ## 13. Next steps
 
+- [`notebooks/README.md`](notebooks/README.md) — the interactive beginner-to-advanced series.
 - [`CONCEPTS.md`](CONCEPTS.md) — explains the ideas behind every step here.
 - [`README.md`](README.md) — full API and CLI reference, conventions and limitations.
 - [`SPEC.md`](SPEC.md) / [`TESTING.md`](TESTING.md) — exact rules and verification protocol.
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 491 automated tests covering every
-module used above.
+Run `python3 -m pytest` at any time: there are 504 automated tests covering every
+module used above, including execution of all ten tutorial notebooks.

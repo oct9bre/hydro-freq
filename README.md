@@ -14,8 +14,11 @@ All v1 behaviour and the `gumbel` CLI default are preserved.
 
 Production calculations live in importable modules under `src/hydro_freq/`.
 
-**New here? Start with the [`TUTORIAL.md`](TUTORIAL.md)** for a hands-on
-walkthrough, or [`CONCEPTS.md`](CONCEPTS.md) for the plain-language theory.
+**New here? Start with the [notebook tutorial](notebooks/README.md)** —
+`00_quickstart.ipynb` gets you to a 100-year flood estimate in five minutes, and
+the series goes on to cover every use case. Prefer text? Try
+[`TUTORIAL.md`](TUTORIAL.md) for a hands-on walkthrough, or
+[`CONCEPTS.md`](CONCEPTS.md) for the plain-language theory.
 
 ## Installation / running
 
@@ -401,8 +404,9 @@ Tests cover validation, every Gumbel and GEV distribution function against SciPy
 all three estimators for both families (with independently verified formulas and
 SciPy cross-checks), return periods, plotting positions, statistics and
 bootstrap calibration with fixed seeds, confidence intervals, reporting, CLI
-text/JSON output, and both the recorded HYFRAN comparison and the values read
-from the supplied HYFRAN screenshots (`tests/test_hyfran_screenshots.py`).
+text/JSON output, both the recorded HYFRAN comparison and the values read
+from the supplied HYFRAN screenshots (`tests/test_hyfran_screenshots.py`), and
+execution of all ten tutorial notebooks (`tests/test_notebooks.py`).
 No private coursework dataset is required.
 
 ## Limitations

@@ -119,3 +119,15 @@ Gumbel MLE is the exact score-equation solution with higher likelihood than
 HYFRAN's printed fit, and GEV MoM uses population moments (ddof=0, biased
 skewness) while HYFRAN uses ddof=1 with bias-corrected skewness. HYFRAN p-values
 are asymptotic; ours are bootstrap-calibrated by design.
+
+## Notebook tutorial series
+
+Added `notebooks/` with ten executed Jupyter notebooks: `00_quickstart` through
+`08_hyfran_validation` plus a `09_recipe_book`. Each starts in plain English,
+explains every code cell before it runs, recaps what happened, and shows the
+equivalent CLI command. Two bundled CSVs need no downloads; every random step
+uses an explicit seed. Outputs (tables and figures) are saved in the `.ipynb`
+files so the series can be read without a kernel. `tests/notebook_runner.py`
+executes notebooks with no nbformat/nbconvert dependency;
+`tests/test_notebooks.py` re-runs all ten and checks for errors. The two old v1
+notebooks in `examples/` are preserved with pointers to the new series.
