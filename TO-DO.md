@@ -140,3 +140,9 @@ chi-square (3.3188, df=6), 90% bootstrap intervals, comparison/selection evidenc
 and a saved project. Fixed `my_data.csv`, which had no header: pandas consumed
 `93.3` as the column name and analysed only 68 values. Documented the trap in
 `01_your_data.ipynb`, the recipe book, `README.md` and `TUTORIAL.md`.
+
+Added a presentation pack: `presentation.md` (15 slides for the locally installed
+Go `slides` tool, static outputs plus one `Ctrl+E` live bash block),
+`NERD_TUTORIAL.md` (CLI-first companion) and `demo.cast` (asciinema v2 recording
+generated from real CLI runs). Deck structure and cast JSON were checked; the
+TUI itself needs a real terminal, so full rendering was not possible here.

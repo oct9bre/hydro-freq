@@ -442,6 +442,8 @@ print(result.fingerprint)
 ## 13. Next steps
 
 - [`notebooks/README.md`](notebooks/README.md) — the interactive beginner-to-advanced series.
+- [`NERD_TUTORIAL.md`](NERD_TUTORIAL.md), [`presentation.md`](presentation.md) and
+  [`demo.cast`](demo.cast) — CLI-first tutorial, terminal slide deck and recording.
 - [`CONCEPTS.md`](CONCEPTS.md) — explains the ideas behind every step here.
 - [`README.md`](README.md) — full API and CLI reference, conventions and limitations.
 - [`SPEC.md`](SPEC.md) / [`TESTING.md`](TESTING.md) — exact rules and verification protocol.
