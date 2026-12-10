@@ -163,3 +163,9 @@ ranked evidence table with all caveats and the full fingerprint by default,
 `SelectionResult.settings` so `--units` is visible in text and JSON. Documented
 in `README.md` that `select` compares quantiles only at the longest requested
 return period.
+
+Made CLI mistakes graceful: a `FriendlyArgumentParser` reports typos in one
+concise stderr line with a `--help` hint and exit `2` (no full usage dump),
+suggests likely options/commands without auto-correcting them, explains a
+stray trailing `-`, and catches unexpected internal errors with a short
+message plus `HYDRO_FREQ_DEBUG=1` for the full traceback. `--help` is unchanged.

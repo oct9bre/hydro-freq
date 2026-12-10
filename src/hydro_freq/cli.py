@@ -8,12 +8,14 @@ single-command form is kept as an alias for ``analyze``.
 from __future__ import annotations
 
 import argparse
+import difflib
 import io
 import json
 import os
+import re
 import sys
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, NoReturn, Sequence
 
 from hydro_freq import distributions
 from hydro_freq.compare import DEFAULT_REFERENCE, compare_hyfran_reference, format_comparison
@@ -52,6 +54,119 @@ SUBCOMMANDS = ("analyze", "compare", "hyfran", "project", "plot", "select")
 COLOR_CHOICES = ("auto", "always", "never")
 FORMAT_CHOICES = ("text", "json", "csv")
 PLOT_KINDS = ("frequency", "return-period", "comparison", "qq")
+
+
+_ALL_OPTIONS: set[str] = set()
+_ALL_ACTIONS: list[argparse.Action] = []
+
+
+def _fail_usage(message: str, hint: str = "Try 'hydro-freq --help' for commands.") -> NoReturn:
+    """Print a short usage error and exit with the documented code 2."""
+    print(f"hydro-freq: error: {message}", file=sys.stderr)
+    print(hint, file=sys.stderr)
+    raise SystemExit(2)
+
+
+def _parser_flags(parser: argparse.ArgumentParser) -> list[str]:
+    return [flag for action in parser._actions for flag in action.option_strings]
+
+
+def _collect_options(parser: argparse.ArgumentParser) -> None:
+    """Remember every option across parsers; argparse reports extras at the root."""
+    _ALL_OPTIONS.update(_parser_flags(parser))
+    _ALL_ACTIONS.extend(parser._actions)
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if isinstance(choices, dict):
+            for child in choices.values():
+                _collect_options(child)
+
+
+def _action_for_flags(flags: str) -> argparse.Action | None:
+    first = flags.split("/")[0]
+    for action in _ALL_ACTIONS:
+        if first in action.option_strings:
+            return action
+    return None
+
+
+def _flag_label(parser: argparse.ArgumentParser, flags: str) -> str:
+    """Return a readable label for an option such as '-e/--estimator'."""
+    first = flags.split("/")[0]
+    for action in parser._actions:
+        if first in action.option_strings:
+            return first
+    return flags
+
+
+def _suggest_option(
+    parser: argparse.ArgumentParser, unknown: str, value: str | None
+) -> str | None:
+    """Suggest a known option without ever silently correcting the user's input."""
+    flags = sorted(_ALL_OPTIONS | set(_parser_flags(parser)))
+    if unknown.startswith("--"):
+        close = difflib.get_close_matches(unknown, flags, n=1, cutoff=0.6)
+        if close:
+            return close[0]
+    # A value that is one of another option's choices is a strong hint:
+    # '-r mle' almost certainly meant '-e mle'.
+    if value is not None:
+        for action in _ALL_ACTIONS:
+            if action.choices and value in {str(choice) for choice in action.choices}:
+                return action.option_strings[0] if action.option_strings else action.dest
+    close = difflib.get_close_matches(unknown, flags, n=1, cutoff=0.6)
+    return close[0] if close else None
+
+
+def _friendly_error(parser: argparse.ArgumentParser, message: str) -> str:
+    """Turn an argparse error into one concise, actionable line."""
+    if message.startswith("unrecognized arguments: "):
+        tokens = message.split(": ", 1)[1].split()
+        unknown = next((token for token in tokens if token.startswith("-")), "-")
+        position = tokens.index(unknown)
+        value = tokens[position + 1] if position + 1 < len(tokens) else None
+        suggestion = _suggest_option(parser, unknown, value)
+        text = f"unrecognized option '{unknown}'"
+        return f"{text} (did you mean '{suggestion}'?)" if suggestion else text
+
+    if "invalid float value: '-'" in message and "return-periods" in message:
+        return (
+            "invalid return period '-' (a lone '-' means CSV from stdin; "
+            "remove the trailing '-')"
+        )
+
+    match = re.match(
+        r"argument ([^:]+): invalid choice: '([^']*)'"
+        r"(?:, maybe you meant '([^']*)'\?)? \(choose from (.+)\)",
+        message,
+    )
+    if match:
+        flags, value, suggestion, raw_choices = match.groups()
+        choices = ", ".join(re.findall(r"'([^']*)'", raw_choices))
+        action = _action_for_flags(flags)
+        name = action.dest.replace("_", " ") if action else flags
+        text = f"invalid {name} '{value}'; choose from {choices}"
+        return f"{text} (did you mean '{suggestion}'?)" if suggestion else text
+
+    match = re.match(r"argument ([^:]+): expected one argument", message)
+    if match:
+        return f"{_flag_label(parser, match.group(1))} needs a value"
+
+    match = re.match(r"argument ([^:]+): invalid (int|float) value: '([^']*)'", message)
+    if match:
+        flags, kind, value = match.groups()
+        label = "integer" if kind == "int" else "number"
+        return f"invalid {label} for {_flag_label(parser, flags)}: '{value}'"
+    return message
+
+
+class FriendlyArgumentParser(argparse.ArgumentParser):
+    """Parser that reports typos in one line instead of dumping full usage."""
+
+    def error(self, message: str) -> NoReturn:
+        text = _friendly_error(self, message)
+        self.exit(2, f"{self.prog}: error: {text}\nTry '{self.prog} --help' for options.\n")
+
 
 EXAMPLES = """examples:
   hydro-freq analyze data.csv -c flow -d gev -e mle -T 10 100 -j
@@ -158,7 +273,7 @@ def _add_plot_flags(parser: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """Construct the top-level parser and its subcommand parsers."""
-    parser = argparse.ArgumentParser(
+    parser = FriendlyArgumentParser(
         prog="hydro-freq",
         description="Hydrological frequency analysis (Gumbel/GEV/Normal/LogNormal/Gamma)",
         epilog=EXAMPLES,
@@ -238,6 +353,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--n-bins", type=int, default=None,
         help="Number of equal-probability chi-square bins (default: 10, or fewer for small samples)",
     )
+    _ALL_OPTIONS.clear()
+    _ALL_ACTIONS.clear()
+    _collect_options(parser)
     return parser
 
 
@@ -285,14 +403,14 @@ def _extract_globals(raw: list[str]) -> tuple[list[str], str, str | None]:
         elif token == "--color":
             index += 1
             if index >= len(raw):
-                raise ValueError("--color requires a value")
+                _fail_usage("--color requires a value")
             color = raw[index]
         elif token.startswith("--print-completion="):
             completion = token.split("=", 1)[1]
         elif token == "--print-completion":
             index += 1
             if index >= len(raw):
-                raise ValueError("--print-completion requires a value")
+                _fail_usage("--print-completion requires a value")
             completion = raw[index]
         elif token == "--version":
             print(VERSION)
@@ -301,9 +419,13 @@ def _extract_globals(raw: list[str]) -> tuple[list[str], str, str | None]:
             rest.append(token)
         index += 1
     if color not in COLOR_CHOICES:
-        raise ValueError(f"invalid --color {color!r}")
+        _fail_usage(
+            f"invalid --color '{color}' (choose from {', '.join(COLOR_CHOICES)})"
+        )
     if completion is not None and completion not in ("bash", "zsh", "fish"):
-        raise ValueError(f"invalid --print-completion {completion!r}")
+        _fail_usage(
+            f"invalid --print-completion '{completion}' (choose from bash, zsh, fish)"
+        )
     return rest, color, completion
 
 
@@ -311,6 +433,12 @@ def _resolve_command(rest: list[str]) -> tuple[str, list[str]]:
     """Map argv to a subcommand, keeping the old single-command form valid."""
     if rest and rest[0] in SUBCOMMANDS:
         return rest[0], rest[1:]
+    if rest:
+        token = rest[0]
+        if not token.startswith("-") and "." not in token:
+            close = difflib.get_close_matches(token, SUBCOMMANDS, n=1, cutoff=0.8)
+            if close:
+                _fail_usage(f"unknown command '{token}' (did you mean '{close[0]}'?)")
     if any(not token.startswith("-") for token in rest):
         return "analyze", rest
     return "", rest
@@ -597,6 +725,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     except (ValueError, TypeError, RuntimeError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 1
+    except Exception as exc:  # last-resort guard: never show a raw traceback
+        if os.environ.get("HYDRO_FREQ_DEBUG"):
+            raise
+        print(f"error: unexpected failure: {exc}", file=sys.stderr)
+        print("Set HYDRO_FREQ_DEBUG=1 for a full traceback.", file=sys.stderr)
         return 1
 
 

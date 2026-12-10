@@ -59,7 +59,7 @@ Estimator        Maximum Likelihood
 
 PARAMETERS
 Location         43.8002
-Scale            14.5090
+Scale            14.5190
 Shape            0.255857
 
 RETURN PERIODS
@@ -103,7 +103,7 @@ Estimator        Maximum Likelihood
 
 PARAMETERS
 Location         43.8002
-Scale            14.5090
+Scale            14.5190
 Shape            0.255857
 
 RETURN PERIODS
@@ -177,7 +177,7 @@ hydro-freq select my_data.csv -c flow -e mle -n 300 -s 7 -T 10 50 100 --n-bins 1
 hydro-freq hyfran --json
 ```
 
-GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.509, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
+GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.519, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
 
 The `_Numeric/` files under `Hyfran_Results/` are **hardcoded approximations**, not references.
 
@@ -230,7 +230,7 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 | HYFRAN check | `hydro-freq hyfran --json` |
 | Project | `... --save-project p.json` then `hydro-freq project run p.json` |
 | Plot | `hydro-freq plot -p out.png --plot-kind frequency data.csv -c flow` |
-| Tests | `python3 -m pytest` (509 passing) |
+| Tests | `python3 -m pytest` (519 passing) |
 
 ## 9. If something fails
 

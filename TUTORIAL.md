@@ -87,7 +87,7 @@ Distribution     Gumbel (EV1)
 Estimator        Method of Moments
 
 PARAMETERS
-Location         24.6509
+Location         24.6519
 Scale            12.7324
 
 RETURN PERIODS
@@ -224,7 +224,7 @@ Distribution comparison (AIC/BIC only when the estimator is MLE):
      gumbel    mle             2 24.636922 12.453431  0.000000      -41.132451        maximised 86.264902 86.870072      0.122896      0.207438             2.6            9        6
   lognormal    mle             2  0.000000 28.202291  0.515214      -40.951693        maximised 85.903385 86.508555      0.118623      0.188350             2.6            9        6
  lognormal3    mle             3  3.775132 23.782868  0.609926      -40.934867        maximised 87.869734 88.777489      0.124670      0.194559             2.6            9        5
-logpearson3    mle             3  1.450284  0.272094 -1.509085      -40.729203        maximised 87.458407 88.366162      0.139490      0.252562             0.8            9        5
+logpearson3    mle             3  1.450284  0.272094 -1.519085      -40.729203        maximised 87.458407 88.366162      0.139490      0.252562             0.8            9        5
      normal    mle             2 32.000000 15.491933  0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191             2.6            9        6
    pearson3    mle             3 32.000000 15.491933  0.419089      -41.311126        maximised 88.622251 89.530006      0.127875      0.217314             2.6            9        5
 ```
@@ -347,7 +347,7 @@ print(return_period_table(fit, [2, 10, 100]).to_string(index=False))
 ```
 
 ```text
-fit: family=gumbel method=mom loc=24.6509 scale=12.7324
+fit: family=gumbel method=mom loc=24.6519 scale=12.7324
  return_period_years  non_exceedance_probability  reduced_variate  quantile
                  2.0                        0.50         0.366513 29.317249
                 10.0                        0.90         2.250367 53.303229
@@ -464,5 +464,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 509 automated tests covering every
+Run `python3 -m pytest` at any time: there are 519 automated tests covering every
 module used above, including execution of all eleven tutorial notebooks.

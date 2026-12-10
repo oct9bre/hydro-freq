@@ -224,6 +224,10 @@ Conventions:
 
 - stdout carries data only; stderr carries diagnostics.
 - exit `0` = success, `1` = data/runtime error, `2` = usage error.
+- Usage mistakes (a stray `-`, `-r` instead of `-e`, a misspelled command)
+  produce one short error line plus a `--help` hint on stderr — no usage dump
+  and no traceback. Suggestions never silently change what you typed. Set
+  `HYDRO_FREQ_DEBUG=1` to see a full traceback for unexpected internal errors.
 - `-` as the CSV path reads stdin; `--` ends option parsing.
 - `-o FILE` writes the report/JSON to a file; `-q` suppresses stdout.
 - `-f/--format {text,json,csv}` (`csv` emits only the return-period table).
