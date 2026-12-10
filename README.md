@@ -357,17 +357,39 @@ A recorded reference comparison is available in `examples/hyfran_reference.json`
 and `hydro_freq.compare`. For the supplied 69-value precipitation series and
 HYFRAN's GEV quantiles (70.3, 87.9, 108, 141, 171, 207, 319 mm for
 T = 5…1000 years), **GEV MLE reproduces all seven quantiles to within 0.34 mm** —
-within half a unit in the last reported digit. MoM and PWM do not match, which
-is strong evidence that the reference used maximum likelihood.
+within half a unit in the last reported digit. The user-supplied screenshots
+under `Hyfran_Results/` confirm the estimator ("Maximum de vraisemblance") and
+show parameters `u = 43.8002`, `alpha = 14.509`, `k = -0.255857` (our `xi = -k`),
+which our GEV MLE matches to the printed precision. All 12 screenshot quantiles
+(T = 1.4286…10000) agree within 0.44 mm. Gumbel MoM and PWM parameters also
+match exactly (`u = 45.3914, alpha = 19.0869` and `u = 45.562, alpha = 18.7914`),
+and GEV PWM matches within 0.02.
 
-Exact compatibility is still **not fully claimed**, because the HYFRAN estimator
-was not recorded explicitly (MLE is inferred, not confirmed), HYFRAN's reported
-shape parameter was not supplied, and no confidence level or uncertainty method
-was provided. Gumbel v1 cannot reproduce this table at all: its ξ = 0 tail is
-much lighter (e.g. 177 mm vs 319 mm at T = 1000). Compare in the order given in
-`TESTING.md`: active sample size, mean/std, parameters, quantiles, then
-uncertainty. HYFRAN's confidence intervals must not be assumed to equal these
-bootstrap percentile intervals.
+The screenshot "Adequation" tab reports chi-square `X² = 3.32`, 10 classes and
+6 degrees of freedom. Our equal-probability bins give `X² = 3.3188` with the
+same `k = 10` and `df = 6`, and the asymptotic p-value `chi2.sf(X², 6) = 0.7679`
+equals HYFRAN's printed `p = 0.7679`. Hydro-Freq still reports a
+bootstrap-calibrated p-value instead, by design.
+
+Two differences are documented rather than silently changed:
+
+* **Gumbel MLE**: HYFRAN prints `u = 45.8308, alpha = 16.7675`; our exact
+  score-equation solution is `u = 45.9299, alpha = 16.5729` and has a strictly
+  higher log-likelihood. HYFRAN's printed fit is slightly sub-optimal.
+* **GEV MoM**: HYFRAN uses sample variance (`ddof=1`) with bias-corrected
+  skewness; our named `mom` estimator uses population variance (`ddof=0`) with
+  biased skewness. Reproducing HYFRAN's convention gives its printed parameters
+  to 0.001, but we keep our documented convention instead of switching
+  estimators silently.
+
+The JSON/CSV files under `Hyfran_Results/_Numeric/` are **not** verification
+references: `generate_numeric.py` shows their quantiles were hardcoded
+approximations (the Gumbel table is labelled "approximate values"). Gumbel v1
+cannot reproduce the GEV table at all: its `ξ = 0` tail is much lighter (177 mm
+vs 319 mm at T = 1000). Compare in the order given in `TESTING.md`: active
+sample size, mean/std, parameters, quantiles, then uncertainty. HYFRAN's
+confidence intervals must not be assumed to equal our bootstrap percentile
+intervals; its confidence level and method were not supplied.
 
 ## Tests
 
@@ -379,8 +401,9 @@ Tests cover validation, every Gumbel and GEV distribution function against SciPy
 all three estimators for both families (with independently verified formulas and
 SciPy cross-checks), return periods, plotting positions, statistics and
 bootstrap calibration with fixed seeds, confidence intervals, reporting, CLI
-text/JSON output, and the recorded HYFRAN comparison. No private coursework
-dataset is required.
+text/JSON output, and both the recorded HYFRAN comparison and the values read
+from the supplied HYFRAN screenshots (`tests/test_hyfran_screenshots.py`).
+No private coursework dataset is required.
 
 ## Limitations
 

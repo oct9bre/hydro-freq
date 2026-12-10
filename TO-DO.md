@@ -107,3 +107,15 @@ set. Degrees of freedom `k - 1 - n_parameters` are reported, but the p-value is
 parametric-bootstrap calibrated (same estimator and seed), not `chi2.sf`.
 All three statistics share one set of bootstrap refits. Comparison, selection,
 reports and CLI expose the new columns/flags.
+
+## HYFRAN screenshot verification
+
+Added `tests/test_hyfran_screenshots.py` using values transcribed from the
+supplied PNGs (not the hardcoded `_Numeric` approximations): GEV MLE parameters
+and 12 quantiles match to printed precision; Gumbel MoM/PWM parameters match
+exactly; GEV PWM within 0.02; GEV MLE chi-square `3.3188` matches HYFRAN's
+`3.32` with the same 10 classes and df = 6. Documented two differences: our
+Gumbel MLE is the exact score-equation solution with higher likelihood than
+HYFRAN's printed fit, and GEV MoM uses population moments (ddof=0, biased
+skewness) while HYFRAN uses ddof=1 with bias-corrected skewness. HYFRAN p-values
+are asymptotic; ours are bootstrap-calibrated by design.

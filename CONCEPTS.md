@@ -320,10 +320,10 @@ with other analysis options is an error, so settings cannot be silently changed.
 | KS/AD/chi-square and bootstrap p-values | `tests/test_diagnostics.py`, `tests/test_diagnostics_chisquare.py` |
 | confidence intervals | `tests/test_uncertainty.py` |
 | report/CLI | `tests/test_report.py`, `tests/test_cli.py`, `tests/test_cli_unix.py` |
-| HYFRAN comparison | `tests/test_compare_hyfran.py` |
+| HYFRAN comparison | `tests/test_compare_hyfran.py`, `tests/test_hyfran_screenshots.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (481 tests at the time of writing).
+The full suite is `python3 -m pytest` (491 tests at the time of writing).
 
 ## 12. What is deliberately absent
 
