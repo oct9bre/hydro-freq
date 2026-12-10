@@ -79,19 +79,32 @@ Rules worth remembering:
 Run the Gumbel method-of-moments fit and read the output:
 
 ```text
-Dataset: tutorial (active=10, imported=10, excluded=0)
-Distribution: gumbel
-Estimator: mom
-loc: 24.6506619   scale: 12.73239545   shape: 0
-sample size: 10
-log_likelihood_at_estimate (not maximised): -41.13642623
+HYDRO-FREQ — Frequency Analysis
 
-Return periods:
- return_period_years  non_exceedance_probability  reduced_variate  quantile
-                 2.0                        0.50         0.366513 29.317249
-                10.0                        0.90         2.250367 53.303229
-               100.0                        0.99         4.600149 83.221581
+Dataset          tutorial
+Observations     10 (imported 10, excluded 0)
+Distribution     Gumbel (EV1)
+Estimator        Method of Moments
+
+PARAMETERS
+Location         24.6507
+Scale            12.7324
+
+RETURN PERIODS
+Period        Exceedance     Quantile
+2 years            50.0%        29.32
+10 years           10.0%        53.30
+100 years           1.0%        83.22
+
+Methodology: Gumbel (EV1) — Method of Moments
+
+NOTES
+  - MOM parameters do not maximise the likelihood; AIC/BIC are omitted and log_likelihood_at_estimate is not maximised.
+
+Analysis fingerprint: aa82a9e9acf9badb7983420d239889f63cbcb4d6883b0187780ed0ba330772f6
 ```
+
+The default view is deliberately short and readable. Add `-V` / `--verbose` for the full technical report (reduced variate, full precision, likelihood label). `-j` still returns the complete JSON document.
 
 How to read it:
 
@@ -451,5 +464,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 505 automated tests covering every
+Run `python3 -m pytest` at any time: there are 507 automated tests covering every
 module used above, including execution of all eleven tutorial notebooks.

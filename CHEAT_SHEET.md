@@ -27,7 +27,7 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle -T 10 50 100 \
   --diagnostics --intervals --confidence-level 0.9 -n 300 -s 7 --n-bins 10
 
 # 3. All families, MLE on the same sample
-hydro-freq compare my_data.csv -c flow -e mle
+hydro-freq compare my_data.csv -c flow -e mle -V
 
 # 4. HYFRAN reference check
 hydro-freq hyfran
@@ -39,15 +39,21 @@ hydro-freq project run case_study.json
 ## Expected highlights
 
 ```text
-Goodness of fit (bootstrap-calibrated):
-  ks                 statistic=0.0535  p=0.847
-  anderson_darling   statistic=0.2064  p=0.791
-  chi2               statistic=3.3188  p=0.907   10 bins, df=6
+GOODNESS OF FIT
+  KS               statistic=0.0535  p=0.8472
+  Anderson-Darling statistic=0.2064  p=0.7907
+  Chi-square       statistic=3.3188  p=0.9070, 10 bins, df=6
 
-90% intervals:  10y [76.2, 101.2]  50y [109.3, 191.4]  100y [123.7, 253.7]
+UNCERTAINTY (90% bootstrap percentile)
+Period          Estimate      Lower      Upper
+10 years           87.95      76.16     101.21
+50 years          140.98     109.27     191.40
+100 years         171.08     123.73     253.65
 
-Fingerprint: fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
+Analysis fingerprint: fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
 ```
+
+Add `-V` / `--verbose` for the full technical report (reduced variate, full precision, AIC/BIC).
 
 ## Model ranking (ΔAIC from best)
 

@@ -16,7 +16,9 @@ No virtual environment. `hydro-freq` is the installed entry point; from the repo
 
 Unix conventions: **stdout is data**, **stderr is errors**, exit codes are `0` success, `1` data/runtime error, `2` usage error. Add `-j` for one clean JSON document.
 
-Short flags: `-c` value column, `-d` distribution, `-e` estimator, `-T` return periods, `-n` bootstrap replicates, `-s` seed, `-p` plot path, `-P` saved project, `-S` save project, `-o` output file, `-j` JSON, `-q` quiet.
+The default text view is polished and short. Add `-V` / `--verbose` for the full technical report; `-j` returns the complete JSON document.
+
+Short flags: `-c` value column, `-V` verbose, `-d` distribution, `-e` estimator, `-T` return periods, `-n` bootstrap replicates, `-s` seed, `-p` plot path, `-P` saved project, `-S` save project, `-o` output file, `-j` JSON, `-q` quiet.
 
 ## 1. Know your data
 
@@ -48,22 +50,30 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle -T 10 50 100
 ```
 
 ```text
-Dataset: my_data (active=69, imported=69, excluded=0)
-Distribution: gev
-Estimator: mle
-loc: 43.80018371   scale: 14.50903141   shape: 0.2558569607
-sample size: 69
-maximised log-likelihood: -303.5931395
-AIC: 613.1862791   BIC: 619.8885986
+HYDRO-FREQ — Frequency Analysis
 
-Return periods:
- return_period_years  non_exceedance_probability  reduced_variate   quantile
-                10.0                        0.90         3.042728  87.947227
-                50.0                        0.98         6.698150 140.983849
-               100.0                        0.99         8.772720 171.083853
+Dataset          my_data
+Observations     69 (imported 69, excluded 0)
+Distribution     GEV
+Estimator        Maximum Likelihood
 
-Warnings:
+PARAMETERS
+Location         43.8002
+Scale            14.5090
+Shape            0.255857
+
+RETURN PERIODS
+Period        Exceedance     Quantile
+10 years           10.0%        87.95
+50 years            2.0%       140.98
+100 years           1.0%       171.08
+
+Methodology: GEV — Maximum Likelihood
+
+NOTES
   - GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and xi = 0 reduces to Gumbel.
+
+Analysis fingerprint: 8e9321b2485b803a9164469bad82517e9004dd0e4fee921154ffeb160cfb9dc0
 ```
 
 Reading it:
@@ -84,16 +94,42 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle \
 ```
 
 ```text
-Goodness of fit (bootstrap-calibrated):
-  ks: statistic=0.0535477, p=0.847176 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mle)
-  anderson_darling: statistic=0.206386, p=0.790698 (...)
-  chi2: statistic=3.31884, p=0.906977 (..., bins=10, df=6)
+HYDRO-FREQ — Frequency Analysis
 
-Quantile intervals (parametric bootstrap percentile, 90%, refit=mle, bootstrap n=300, successful=300, failed=0, seed=7):
- return_period_years   quantile      lower      upper
-                10.0  87.947227  76.155497 101.212763
-                50.0 140.983849 109.267243 191.395182
-               100.0 171.083853 123.732682 253.654031
+Dataset          my_data
+Observations     69 (imported 69, excluded 0)
+Distribution     GEV
+Estimator        Maximum Likelihood
+
+PARAMETERS
+Location         43.8002
+Scale            14.5090
+Shape            0.255857
+
+RETURN PERIODS
+Period        Exceedance     Quantile
+10 years           10.0%        87.95
+50 years            2.0%       140.98
+100 years           1.0%       171.08
+
+GOODNESS OF FIT
+  KS               statistic=0.0535  p=0.8472
+  Anderson-Darling statistic=0.2064  p=0.7907
+  Chi-square       statistic=3.3188  p=0.9070, 10 bins, df=6
+
+UNCERTAINTY (90% bootstrap percentile)
+Period          Estimate      Lower      Upper
+10 years           87.95      76.16     101.21
+50 years          140.98     109.27     191.40
+100 years         171.08     123.73     253.65
+
+Methodology: GEV — Maximum Likelihood
+
+NOTES
+  - GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and xi = 0 reduces to Gumbel.
+  - Bootstrap results are parametric-bootstrap percentile results from the fitted model; they are not claimed to be HYFRAN intervals.
+
+Analysis fingerprint: fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
 ```
 
 Why bootstrap instead of `scipy.stats.kstest`: the parameters were estimated from this same sample, so textbook p-values are too optimistic. Each replicate is simulated from the fitted curve, **refitted with the same estimator**, and compared. The seed and replicate count are printed so the result is reproducible.
@@ -108,7 +144,7 @@ A high p-value means "no evidence against", not proof. Prefer Anderson–Darling
 hydro-freq compare my_data.csv -c flow -e mle
 ```
 
-Note: `compare` has no `-d` flag. It runs a normal analysis with the **default family (Gumbel)** as the headline, then appends the all-family table. To put GEV at the top instead:
+Note: `compare` has no `-d` flag. It runs a normal analysis with the **default family (Gumbel)** as the headline, then appends the comparison. The polished default summarises that table; add `-V` to print all columns. To put GEV at the top instead:
 
 ```bash
 hydro-freq analyze my_data.csv -c flow -d gev -e mle --compare -T 10 50 100
@@ -194,7 +230,7 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 | HYFRAN check | `hydro-freq hyfran --json` |
 | Project | `... --save-project p.json` then `hydro-freq project run p.json` |
 | Plot | `hydro-freq plot -p out.png --plot-kind frequency data.csv -c flow` |
-| Tests | `python3 -m pytest` (505 passing) |
+| Tests | `python3 -m pytest` (507 passing) |
 
 ## 9. If something fails
 

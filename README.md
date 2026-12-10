@@ -199,6 +199,7 @@ are available:
 | `-q` | `--quiet` |
 | `-P` | `--project` |
 | `-S` | `--save-project` |
+| `-V` | `--verbose` |
 
 Optional git-style subcommands are also available; the original single-command
 form remains a valid alias for `analyze`:
@@ -229,6 +230,10 @@ Conventions:
 - Colour is off by default, `auto` only on a TTY, honours `NO_COLOR`, and never
   appears in JSON. Use `--color always|never` to override.
 - `--explain` adds plain-language notes to text output.
+- Text output defaults to a short, polished summary with the full fingerprint
+  and all caveats. `-V` / `--verbose` prints the complete technical report
+  (reduced variate, full precision, likelihood label, all warnings). JSON and
+  CSV output are unchanged.
 
 `-h/--help` lists all options and examples.
 

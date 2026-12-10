@@ -16,6 +16,7 @@ from hydro_freq.estimation.gumbel import (
 )
 from hydro_freq.report import (
     build_report,
+    format_report_polished,
     format_report_text,
     report_to_dict,
 )
@@ -74,6 +75,17 @@ def test_text_report_contains_core_sections() -> None:
     assert "Return periods:" in text
     assert "loc:" in text and "scale:" in text
     assert "Warnings:" in text
+
+
+def test_polished_report_keeps_caveats_and_full_fingerprint() -> None:
+    report = build_report(DATA, method_of_moments(SAMPLE), return_periods=[2.0, 100.0])
+    text = format_report_polished(report, "abc123full")
+    assert text.startswith("HYDRO-FREQ — Frequency Analysis")
+    assert "Method of Moments" in text
+    assert "Quantile (m3/s)" in text
+    assert "Analysis fingerprint: abc123full" in text
+    assert "do not maximise the likelihood" in text
+    assert "reduced_variate" not in text
 
 
 def test_text_report_shows_chi_square_binning() -> None:

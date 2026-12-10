@@ -36,7 +36,11 @@ from hydro_freq.project import (
     run_project,
     save_project,
 )
-from hydro_freq.report import format_report_text, report_to_dict
+from hydro_freq.report import (
+    format_report_polished,
+    format_report_text,
+    report_to_dict,
+)
 from hydro_freq.selection import format_selection, model_selection_report
 
 VERSION = "hydro-freq 0.1.0"
@@ -77,6 +81,10 @@ def _add_io_flags(parser: argparse.ArgumentParser, *, csv: bool = True) -> None:
     )
     parser.add_argument(
         "--explain", action="store_true", help="Add plain-language notes to text output"
+    )
+    parser.add_argument(
+        "-V", "--verbose", action="store_true",
+        help="Show the full technical text report instead of the polished summary",
     )
 
 
@@ -193,6 +201,10 @@ def build_parser() -> argparse.ArgumentParser:
     project_subs = project_parser.add_subparsers(dest="project_command", metavar="ACTION")
     run = project_subs.add_parser("run", help="Rerun a saved project")
     run.add_argument("path", help="Project JSON file")
+    run.add_argument(
+        "-V", "--verbose", action="store_true",
+        help="Show the full technical text report instead of the polished summary",
+    )
     run.add_argument("-o", "--output", metavar="PATH", help="Write output to PATH")
     run.add_argument("-j", "--json", action="store_true", help="Emit JSON")
     run.add_argument("-q", "--quiet", action="store_true", help="Suppress stdout")
@@ -370,9 +382,12 @@ def _color_enabled(setting: str) -> bool:
 
 def _colorize(text: str) -> str:
     headers = (
-        "Dataset:", "Distribution:", "Estimator:", "loc:", "Return periods:",
-        "Goodness of fit", "Quantile intervals", "Distribution comparison",
-        "Warnings:", "Fingerprint:",
+        "HYDRO-FREQ", "Dataset:", "Dataset ", "Distribution:", "Distribution ",
+        "Estimator:", "Estimator ", "loc:", "Return periods:", "PARAMETERS",
+        "RETURN PERIODS", "GOODNESS OF FIT", "UNCERTAINTY", "MODEL COMPARISON",
+        "PLOTTING POSITIONS", "NOTES", "Methodology:", "Goodness of fit",
+        "Quantile intervals", "Distribution comparison", "Warnings:",
+        "Fingerprint:", "Analysis fingerprint:",
     )
     lines = []
     for line in text.splitlines():
@@ -387,10 +402,15 @@ def _colorize(text: str) -> str:
 
 EXPLANATIONS = (
     ("Distribution:", "  Note: loc is the location (HYFRAN u), scale is spread (HYFRAN alpha)."),
+    ("Distribution ", "  Note: loc is the location (HYFRAN u), scale is spread (HYFRAN alpha)."),
     ("Return periods:", "  Note: q = 1 - 1/T; a 100-year event has a 1% exceedance chance per year."),
+    ("RETURN PERIODS", "  Note: q = 1 - 1/T; a 100-year event has a 1% chance per year."),
     ("Goodness of fit", "  Note: p-values come from simulating and refitting the same model."),
+    ("GOODNESS OF FIT", "  Note: p-values come from simulating and refitting the same model."),
     ("Quantile intervals", "  Note: these are bootstrap percentile intervals, not HYFRAN intervals."),
+    ("UNCERTAINTY", "  Note: these are bootstrap percentile intervals, not HYFRAN intervals."),
     ("Warnings:", "  Note: warnings record conventions that affect interpretation."),
+    ("NOTES", "  Note: warnings record conventions that affect interpretation."),
 )
 
 
@@ -425,7 +445,10 @@ def _render(result: Any, args: argparse.Namespace, color: str) -> str:
         return json.dumps(_payload(result), indent=2, sort_keys=True)
     if fmt == "csv":
         return result.report.return_periods.to_csv(index=False).rstrip("\n")
-    text = format_report_text(result.report) + f"\nFingerprint: {result.fingerprint}"
+    if getattr(args, "verbose", False):
+        text = format_report_text(result.report) + f"\nFingerprint: {result.fingerprint}"
+    else:
+        text = format_report_polished(result.report, result.fingerprint)
     if getattr(args, "explain", False):
         text = _with_explanations(text)
     if _color_enabled(color):
@@ -551,6 +574,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 and token.split("=", 1)[0] not in {
                     "-j", "--json", "-q", "--quiet", "-o", "--output",
                     "-f", "--format", "--color", "-P", "--project",
+                    "-V", "--verbose", "--explain",
                 }
             }
             if forbidden:

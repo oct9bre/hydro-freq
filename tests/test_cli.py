@@ -22,9 +22,23 @@ def test_text_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     code = main([_csv(tmp_path), "--value-column", "flow", "--units", "m3/s"])
     captured = capsys.readouterr()
     assert code == 0
+    assert "HYDRO-FREQ — Frequency Analysis" in captured.out
+    assert "Estimator        Method of Moments" in captured.out
+    assert "Quantile (m3/s)" in captured.out
+    assert "RETURN PERIODS" in captured.out
+    assert "Analysis fingerprint:" in captured.out
+    assert "maximise" in captured.out  # caveat stays visible by default
+    assert captured.err == ""
+
+
+def test_verbose_text_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    code = main([_csv(tmp_path), "--value-column", "flow", "--verbose"])
+    captured = capsys.readouterr()
+    assert code == 0
     assert "Estimator: mom" in captured.out
-    assert "Units: m3/s" in captured.out
     assert "Return periods:" in captured.out
+    assert "reduced_variate" in captured.out
+    assert "Fingerprint:" in captured.out
     assert captured.err == ""
 
 

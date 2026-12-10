@@ -149,3 +149,10 @@ TUI itself needs a real terminal, so full rendering was not possible here.
 Added `CHEAT_SHEET.md`: a one-page hydrology-focused summary (numbers to remember,
 five commands, expected highlights, ΔAIC ranking, four likely questions and the
 headerless-CSV gotcha) for showing the tool to a teacher.
+
+Changed the default text rendering to a polished one-page summary (identity,
+observations, family/estimator names, parameters, exceedance-based return-period
+table, compact GOF/uncertainty, methodology, all caveats and the full fingerprint).
+`-V` / `--verbose` restores the complete technical text; JSON/CSV output is
+unchanged. Regenerated `TUTORIAL.md`, `NERD_TUTORIAL.md`, `CHEAT_SHEET.md`,
+`presentation.md`, `README.md` and `demo.cast` so saved outputs match.

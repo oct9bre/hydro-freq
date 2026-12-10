@@ -284,3 +284,137 @@ def format_report_text(report: AnalysisReport) -> str:
         lines.append("Warnings:")
         lines.extend(f"  - {warning}" for warning in report.warnings)
     return "\n".join(lines)
+
+
+_METHOD_LABELS = {
+    "mle": "Maximum Likelihood",
+    "mom": "Method of Moments",
+    "pwm": "Probability-Weighted Moments (L-moments)",
+}
+_FAMILY_LABELS = {
+    "gumbel": "Gumbel (EV1)",
+    "gev": "GEV",
+    "normal": "Normal",
+    "lognormal": "Log-Normal",
+    "lognormal3": "Log-Normal 3P",
+    "gamma": "Gamma",
+    "pearson3": "Pearson III",
+    "logpearson3": "Log-Pearson III",
+}
+_STATISTIC_LABELS = {
+    "ks": "KS",
+    "anderson_darling": "Anderson-Darling",
+    "chi2": "Chi-square",
+}
+
+
+def format_report_polished(report: AnalysisReport, fingerprint: str) -> str:
+    """Return the default, reader-friendly text rendering of ``report``.
+
+    The complete technical rendering remains available through
+    :func:`format_report_text` (the CLI's ``--verbose`` mode).  This view keeps
+    every caveat visible and always prints the full fingerprint; it never
+    changes a fitted value, estimator, or setting.
+    """
+    dataset = report.dataset
+    fit = report.fit
+    family = _FAMILY_LABELS.get(fit["distribution"], fit["distribution"])
+    method = _METHOD_LABELS.get(fit["method"], fit["method"])
+    name = dataset.get("name") or "dataset"
+    units = dataset.get("units")
+
+    lines = [
+        "HYDRO-FREQ — Frequency Analysis",
+        "",
+        f"Dataset          {name}",
+        f"Observations     {dataset['active_count']} "
+        f"(imported {dataset['imported_count']}, excluded {dataset['excluded_count']})",
+        f"Distribution     {family}",
+        f"Estimator        {method}",
+    ]
+    if dataset.get("period"):
+        lines.append(f"Period           {dataset['period']}")
+    if dataset.get("source"):
+        lines.append(f"Source           {dataset['source']}")
+
+    lines.extend(
+        [
+            "",
+            "PARAMETERS",
+            f"Location         {fit['loc']:.4f}",
+            f"Scale            {fit['scale']:.4f}",
+        ]
+    )
+    if fit["shape"]:
+        lines.append(f"Shape            {fit['shape']:.6g}")
+
+    quantile_header = "Quantile" + (f" ({units})" if units else "")
+    lines.extend(
+        [
+            "",
+            "RETURN PERIODS",
+            f"{'Period':<13} {'Exceedance':>10}   {quantile_header:>10}",
+        ]
+    )
+    for row in report.return_periods.itertuples(index=False):
+        period = f"{row.return_period_years:g} years"
+        exceedance = (1.0 - row.non_exceedance_probability) * 100.0
+        lines.append(
+            f"{period:<13} {exceedance:>9.1f}%   {row.quantile:>10.2f}"
+        )
+
+    if report.diagnostics:
+        lines.extend(["", "GOODNESS OF FIT"])
+        for name, result in report.diagnostics.items():
+            label = _STATISTIC_LABELS.get(name, name)
+            extra = ""
+            if result.n_bins is not None:
+                extra = f", {result.n_bins} bins, df={result.degrees_of_freedom}"
+                if result.low_expected_count:
+                    extra += ", expected<5"
+            lines.append(
+                f"  {label:<16} statistic={result.statistic_value:.4f}  "
+                f"p={result.p_value:.4f}{extra}"
+            )
+
+    if report.quantile_intervals is not None:
+        interval = report.quantile_intervals
+        lines.extend(
+            ["", f"UNCERTAINTY ({interval.confidence_level:.0%} bootstrap percentile)"]
+        )
+        lines.append(
+            f"{'Period':<13} {'Estimate':>10} {'Lower':>10} {'Upper':>10}"
+        )
+        for period, estimate, lower, upper in zip(
+            interval.return_periods,
+            interval.point_estimates,
+            interval.lower,
+            interval.upper,
+        ):
+            label = f"{period:g} years"
+            lines.append(
+                f"{label:<13} {estimate:>10.2f} "
+                f"{lower:>10.2f} {upper:>10.2f}"
+            )
+
+    if report.plotting_positions is not None:
+        lines.extend(
+            ["", "PLOTTING POSITIONS", "  use --verbose for the full empirical table."]
+        )
+    if report.distribution_comparison is not None:
+        count = len(report.distribution_comparison)
+        lines.extend(
+            [
+                "",
+                "MODEL COMPARISON",
+                f"  {count} families compared with {fit['method']}; "
+                "use --verbose for the full table.",
+            ]
+        )
+
+    lines.extend(["", f"Methodology: {family} — {method}"])
+    if report.warnings:
+        lines.extend(["", "NOTES"])
+        lines.extend(f"  - {warning}" for warning in report.warnings)
+    lines.extend(["", f"Analysis fingerprint: {fingerprint}"])
+    return "\n".join(lines)

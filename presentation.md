@@ -67,7 +67,7 @@ Production maths lives in importable modules, not notebooks.
 
 This slide has a real bash command.
 
-**Press `Ctrl+E` to execute it inside the terminal.**
+**Press `Ctrl+E` to execute it inside the terminal.** The default view is the short, readable summary; add `-V` for the full technical report.
 
 ```bash
 hydro-freq analyze notebooks/my_data.csv -c flow -d gev -e mle -T 10 50 100
@@ -184,7 +184,7 @@ normal        640.11         28.66
 
 Delta AIC < 2 = tied. Top three are a tie; Gumbel trails; Normal is decisively bad.
 
-The tool **never auto-selects** — the analyst decides.
+The tool **never auto-selects** — the analyst decides. Add `-V` to see the full comparison table.
 
 ---
 
@@ -209,7 +209,7 @@ Same fingerprint -> same numbers. Change a seed, a bin count, one value -> diffe
 
 ## Handover
 
-- **505 automated tests** — validation, SciPy cross-checks, estimators, bootstrap, CLI and notebook execution.
+- **507 automated tests** — validation, SciPy cross-checks, estimators, bootstrap, CLI and notebook execution.
 - **11 Jupyter notebooks** — from `00_quickstart` to `10_case_study_my_data`, with saved outputs.
 - **No new dependencies** — NumPy, SciPy, Pandas, Matplotlib only.
 - **No GUI, no database, no cloud** — a Unix-style analysis engine.
