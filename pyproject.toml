@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hydro-freq"
 version = "0.1.0"
-description = "Gumbel (EV1) flood-frequency analysis for annual maximum series"
+description = "Annual-maximum flood-frequency analysis with Gumbel, GEV and six more families; explicit seeds, fingerprints and a Unix-style CLI."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -28,6 +28,9 @@ package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+hydro_freq = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

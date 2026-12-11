@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +19,8 @@ from hydro_freq.analysis import return_period_table
 from hydro_freq.data import validate_ams
 from hydro_freq.estimation.gev import fit_gev
 
-DEFAULT_REFERENCE = Path(__file__).resolve().parents[2] / "examples" / "hyfran_reference.json"
+# Bundled as package data so `hydro-freq hyfran` also works after pip install.
+DEFAULT_REFERENCE = files("hydro_freq").joinpath("data", "hyfran_reference.json")
 
 
 def _rounding_tolerance(values: np.ndarray) -> np.ndarray:

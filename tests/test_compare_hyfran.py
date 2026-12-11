@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import numpy as np
 
@@ -22,6 +23,13 @@ def test_reference_fixture_records_all_69_rows() -> None:
     assert reference["imported_count"] == reference["active_count"] == 69
     assert len(reference["return_periods_years"]) == 7
     assert reference["hyfran_estimator"] == "unknown"
+
+
+def test_default_reference_is_bundled_with_the_package() -> None:
+    root = Path(__file__).resolve().parents[1]
+    repo_copy = (root / "examples" / "hyfran_reference.json").read_text(encoding="utf-8")
+    assert "data" in str(compare.DEFAULT_REFERENCE)
+    assert compare.DEFAULT_REFERENCE.read_text(encoding="utf-8") == repo_copy
 
 
 def test_gev_mle_matches_all_seven_hyfran_quantiles() -> None:

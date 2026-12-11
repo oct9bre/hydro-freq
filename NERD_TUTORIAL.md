@@ -226,11 +226,11 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 ## 8. Quick reference
 
 <!-- BEGIN GENERATED FACTS -->
-Verification: `561 tests passing` — GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
+Verification: `562 tests passing` — GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 
 | Item | Canonical value |
 |---|---|
-| Tests | `python3 -m pytest` (561 passing) |
+| Tests | `python3 -m pytest` (562 passing) |
 | GEV MLE | `loc=43.8002, scale=14.5090, xi=+0.255857` |
 | HYFRAN labels | `u=43.8002, alpha=14.509, k=-0.255857` |
 | GEV T=10 / 50 / 100 | `87.95 / 140.98 / 171.08 mm` |

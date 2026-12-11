@@ -26,7 +26,7 @@ END = "<!-- END GENERATED FACTS -->"
 class Facts:
     """Verified values and the settings behind the recorded fingerprint."""
 
-    test_count: int = 561
+    test_count: int = 562
     gev_loc: float = 43.8002
     gev_scale: float = 14.5090
     gev_xi: float = 0.255857
