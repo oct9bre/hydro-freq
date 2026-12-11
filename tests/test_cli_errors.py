@@ -60,6 +60,19 @@ def test_typos_are_short_errors_with_usage_exit_code(
     assert len(captured.err.strip().splitlines()) <= 2
 
 
+def test_select_rejects_distribution_flag_without_self_suggestion(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv = _csv(tmp_path)
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["select", csv, "-d", "gev"])
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert "not valid for select" in err
+    assert "did you mean '-d'" not in err
+    assert len(err.strip().splitlines()) <= 2
+
+
 def test_help_still_shows_full_usage(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["analyze", "-h"])

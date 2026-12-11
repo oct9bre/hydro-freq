@@ -134,7 +134,9 @@ def _suggest_option(
     parser: argparse.ArgumentParser, unknown: str, value: str | None
 ) -> str | None:
     """Suggest a known option without ever silently correcting the user's input."""
-    flags = sorted(_ALL_OPTIONS | set(_parser_flags(parser)))
+    # Never suggest the token the user already typed: with all parsers known,
+    # an option valid elsewhere would otherwise "match" itself.
+    flags = sorted((_ALL_OPTIONS | set(_parser_flags(parser))) - {unknown})
     if unknown.startswith("--"):
         close = difflib.get_close_matches(unknown, flags, n=1, cutoff=0.6)
         if close:
@@ -144,7 +146,11 @@ def _suggest_option(
     if value is not None:
         for action in _ALL_ACTIONS:
             if action.choices and value in {str(choice) for choice in action.choices}:
-                return action.option_strings[0] if action.option_strings else action.dest
+                suggestion = (
+                    action.option_strings[0] if action.option_strings else action.dest
+                )
+                if suggestion != unknown:
+                    return suggestion
     close = difflib.get_close_matches(unknown, flags, n=1, cutoff=0.6)
     return close[0] if close else None
 
@@ -162,6 +168,13 @@ def _friendly_error(parser: argparse.ArgumentParser, message: str) -> str:
             )
         unknown = tokens[0]
         value = tokens[1] if len(tokens) > 1 else None
+        # -d/--distribution is only registered for analyze/plot; any parser
+        # that rejects it benefits from the same pointer to the right command.
+        if unknown in ("-d", "--distribution"):
+            return (
+                "-d is not valid for select; it fits every family "
+                "(use 'analyze -d <family>')"
+            )
         suggestion = _suggest_option(parser, unknown, value)
         text = f"unrecognized option '{unknown}'"
         return f"{text} (did you mean '{suggestion}'?)" if suggestion else text
