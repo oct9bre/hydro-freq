@@ -81,7 +81,7 @@ GEV + maximum likelihood. The parameter `xi` is the tail shape.
 
 ```text
 Distribution: gev        Estimator: mle        n = 69
-loc: 43.8002   scale: 14.5190   shape (xi): 0.255857
+loc: 43.8002   scale: 14.5090   shape (xi): 0.255857
 maximised log-likelihood: -303.5931
 AIC: 613.19    BIC: 619.89
 
@@ -147,7 +147,7 @@ High p = "no evidence against", not proof.
 ```text
                  HYFRAN screenshot        Hydro-Freq
 u / loc                  43.8002             43.8002
-alpha / scale            14.519              14.519
+alpha / scale            14.509              14.509
 k / xi                  -0.255857           +0.255857
 X2                          3.32               3.3188
 classes / bins              10                  10
@@ -209,8 +209,8 @@ Same fingerprint -> same numbers. Change a seed, a bin count, one value -> diffe
 
 ## Handover
 
-- **519 automated tests** — validation, SciPy cross-checks, estimators, bootstrap, CLI and notebook execution.
-- **11 Jupyter notebooks** — from `00_quickstart` to `10_case_study_my_data`, with saved outputs.
+- **557 automated tests** — validation, SciPy cross-checks, estimators, bootstrap, CLI and notebook execution.
+- **12 Jupyter notebooks** — from `00_quickstart` to `11_sensitivity`, with saved outputs.
 - **No new dependencies** — NumPy, SciPy, Pandas, Matplotlib only.
 - **No GUI, no database, no cloud** — a Unix-style analysis engine.
 
