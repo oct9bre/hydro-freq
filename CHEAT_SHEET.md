@@ -59,7 +59,7 @@ hydro-freq hyfran
 hydro-freq project run case_study.json
 
 # 6. Plot straight to a kitty terminal (PNG on stdout, no text report)
-hydro-freq analyze my_data.csv -c flow -d gev -e mle -p - | icat
+hydro-freq analyze my_data.csv -c flow -d gev -e mle -p - | icat -
 ```
 
 ## Expected highlights

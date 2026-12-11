@@ -141,3 +141,22 @@ def test_cli_rejects_json_with_stdout_plot(
         main(["plot", str(csv), "-c", "flow", "-p", "-", "-j"])
     assert exc.value.code == 2
     assert "writes only the image" in capsys.readouterr().err
+
+
+def test_cli_stdout_plot_exits_quietly_on_broken_pipe(tmp_path: Path) -> None:
+    csv = tmp_path / "series.csv"
+    csv.write_text("flow\n" + "\n".join(str(v) for v in SAMPLE) + "\n", encoding="utf-8")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    process = subprocess.Popen(
+        [sys.executable, "-m", "hydro_freq.cli", "plot", str(csv),
+         "-c", "flow", "-p", "-"],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+    )
+    assert process.stdout is not None
+    process.stdout.close()  # consumer disappears before the PNG is written
+    stderr = process.stderr.read().decode("utf-8") if process.stderr else ""
+    code = process.wait(timeout=60)
+    assert code == 0
+    assert "BrokenPipe" not in stderr
+    assert "Exception ignored" not in stderr

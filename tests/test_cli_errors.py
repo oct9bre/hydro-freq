@@ -34,6 +34,8 @@ def _csv(tmp_path: Path) -> str:
          "-e needs a value"),
         (["--color"], "--color requires a value"),
         (["--color", "bogus"], "invalid --color 'bogus'"),
+        (["notebooks/analyze", "CSV", "--units", "mm"], "unexpected argument"),
+        (["analyze", "CSV", "extra.csv", "-c", "flow"], "unexpected argument"),
     ],
 )
 def test_typos_are_short_errors_with_usage_exit_code(
@@ -54,6 +56,7 @@ def test_typos_are_short_errors_with_usage_exit_code(
     assert expected in captured.err
     assert "usage:" not in captured.err
     assert "--help" in captured.err
+    assert "list.index" not in captured.err
     assert len(captured.err.strip().splitlines()) <= 2
 
 

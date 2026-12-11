@@ -181,7 +181,7 @@ write PNG bytes to stdout instead, with no text report — handy in a kitty
 terminal:
 
 ```bash
-hydro-freq analyze data.csv -c flow -p - --plot-kind frequency | icat
+hydro-freq analyze data.csv -c flow -p - --plot-kind frequency | icat -
 ```
 
 `-p -` cannot be combined with `-j`, `--format` or `--output` (the CLI says so

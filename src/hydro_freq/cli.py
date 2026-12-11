@@ -153,9 +153,15 @@ def _friendly_error(parser: argparse.ArgumentParser, message: str) -> str:
     """Turn an argparse error into one concise, actionable line."""
     if message.startswith("unrecognized arguments: "):
         tokens = message.split(": ", 1)[1].split()
-        unknown = next((token for token in tokens if token.startswith("-")), "-")
-        position = tokens.index(unknown)
-        value = tokens[position + 1] if position + 1 < len(tokens) else None
+        if not tokens:
+            return "unexpected argument"
+        if not tokens[0].startswith("-"):
+            return (
+                f"unexpected argument '{tokens[0]}' "
+                "(check the command order or CSV path)"
+            )
+        unknown = tokens[0]
+        value = tokens[1] if len(tokens) > 1 else None
         suggestion = _suggest_option(parser, unknown, value)
         text = f"unrecognized option '{unknown}'"
         return f"{text} (did you mean '{suggestion}'?)" if suggestion else text

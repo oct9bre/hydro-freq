@@ -9,6 +9,7 @@ in a notebook or a future GUI, and they never call ``plt.show()``.
 from __future__ import annotations
 
 import io
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -179,16 +180,24 @@ def save_plot(ax: Axes, path: str | Path) -> None:
     """Save an axes to ``path``; ``-`` writes PNG bytes to stdout.
 
     Writing to stdout is useful for pipelines such as
-    ``hydro-freq analyze ... -p - | icat``.  A file path must still carry one of
-    the supported image suffixes.
+    ``hydro-freq analyze ... -p - | icat -``.  A file path must still carry one
+    of the supported image suffixes.
     """
     if str(path) == "-":
         buffer = io.BytesIO()
         ax.figure.tight_layout()
         ax.figure.savefig(buffer, format="png", bbox_inches="tight")
         plt.close(ax.figure)
-        sys.stdout.buffer.write(buffer.getvalue())
-        sys.stdout.buffer.flush()
+        try:
+            sys.stdout.buffer.write(buffer.getvalue())
+            sys.stdout.buffer.flush()
+        except BrokenPipeError:
+            # The consumer closed the pipe (e.g. `head`, or `icat` exiting).
+            # Redirect stdout so interpreter shutdown cannot re-raise, then
+            # finish quietly as a normal Unix tool would.
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
+            os.close(devnull)
         return
     target = Path(path)
     if target.suffix.lower() not in SUPPORTED_SUFFIXES:
