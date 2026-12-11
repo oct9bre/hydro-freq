@@ -4,6 +4,23 @@
 **Pipeline:** CSV → fit curve → read quantiles → test fit → save settings.
 **Validated against real HYFRAN screenshots** (Gumbel + GEV only).
 
+<!-- BEGIN GENERATED DECISIONS -->
+## Decisions at a glance
+
+Full table with evidence: `DECISIONS.md` or `hydro-freq explain decisions`.
+
+| Topic | Status | Hydro-Freq | HYFRAN / alternative |
+|---|---|---|---|
+| GEV MLE parameters | Matched | loc=43.8002, scale=14.5090, xi=+0.255857 | HYFRAN: u=43.8002, alpha=14.509, k=-0.255857 |
+| Gumbel MLE | Deliberate difference | loc=45.9299, scale=16.5729; T=100 = 122.17 mm; logL=-306.3638 | HYFRAN prints u=45.8308, alpha=16.7675; X100=123 mm; logL=-306.3741 |
+| GEV MoM | Deliberate difference | population variance (ddof=0) and biased skewness | HYFRAN uses sample variance (ddof=1) and bias-corrected skewness |
+| Chi-square statistic and bins | Matched | X2=3.3188; 10 equal-probability bins; df=6 | HYFRAN: X2=3.32; 10 classes; ddl=6 |
+| Goodness-of-fit p-values | Deliberate difference | bootstrap-calibrated; parameters refit from each simulated sample | HYFRAN reports asymptotic chi-square p=0.7679 |
+| Bootstrap quantile intervals | Not verified | percentile intervals from our own parametric bootstrap | HYFRAN uncertainty settings not recorded in the supplied result |
+
+Screenshots are ground truth; `_Numeric/` files are hardcoded approximations.
+<!-- END GENERATED DECISIONS -->
+
 ## Numbers to remember
 
 | Item | Value |
@@ -12,7 +29,8 @@
 | GEV MLE | `loc=43.8002`, `scale=14.5090`, `xi=+0.255857` |
 | HYFRAN labels | `u=43.8002`, `alpha=14.509`, `k=−0.255857 = −xi` |
 | T = 10 / 50 / 100 | **87.9 / 141.0 / 171.1 mm** |
-| Gumbel at T = 100 | **122 mm** — forced `xi = 0`, too light a tail |
+| Gumbel MoM (default) at T = 100 | **133 mm** — `xi = 0`, lighter tail than GEV |
+| Gumbel MLE at T = 100 | **122 mm** — exact solution; HYFRAN printed 123 mm |
 | χ² | `3.3188`, 10 bins, `df=6` — HYFRAN printed `3.32` |
 | AIC / BIC | `613.19 / 619.89` (GEV MLE) |
 
@@ -67,7 +85,7 @@ gumbel      5.28   normal  28.66
 
 ## Four likely questions
 
-- **Why GEV?** Positive `xi ≈ 0.256` gives a heavy tail: 171 mm vs Gumbel's 122 mm at 100 years.
+- **Why GEV?** Positive `xi ≈ 0.256` gives a heavy tail: 171 mm at 100 years vs Gumbel MoM's 133 mm (122 mm with Gumbel MLE).
 - **What is `xi` physically?** Tail shape. `xi = 0` → Gumbel; `xi > 0` → unbounded, heavier tail. SciPy uses `c = −xi`.
 - **Why bootstrap p-values?** Parameters came from this same sample; textbook tables are too optimistic.
 - **Exactly HYFRAN?** No. Gumbel MLE: ours is the exact solution with higher likelihood. GEV MoM: different moment convention. GEV MLE matches to printed precision.
@@ -77,5 +95,7 @@ gumbel      5.28   normal  28.66
 A headerless CSV makes pandas eat the first value as the column name → 68 instead of 69. **Always check the counts.**
 
 > "I didn't clone HYFRAN — I understood it, then proved exactly where I agree and where I don't."
+
+Stuck on a word? `hydro-freq explain <term>` (or `explain --list`) answers instantly.
 
 `hydro-freq --help` · `presentation.md` · `NERD_TUTORIAL.md` · `notebooks/README.md`

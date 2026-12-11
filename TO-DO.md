@@ -176,3 +176,39 @@ mode (ΔAIC/ΔBIC + raw KS/AD/chi-square statistics, p-values explicitly off).
 `-n 100+` opts into bootstrap p-values; `-w/--workers` (default 1) parallelises
 only that path and never changes the numbers. Updated README, tutorials,
 CONCEPTS and the cheat sheet.
+
+## Instant CLI explanations
+
+Added `hydro-freq explain <term>` with 29 plain-language entries covering the
+statistics (AMS, return period, quantiles, `loc`/`scale`/`xi`, estimators, GOF,
+AIC/BIC) and CLI settings (`--intervals`, `-s`, `-n`, `-w`, fingerprints,
+projects, `select`, HYFRAN). `--list` shows the index, `-j` emits clean JSON,
+aliases such as `u`, `alpha`, `k`, `T` and `L-moments` resolve, and unknown terms
+get a `did you mean` hint without auto-correction.
+
+To keep it instant, `cli.py` now loads the numerical engine through an
+idempotent `_load_engine()` called by `build_parser()`, and `hydro_freq/__init__`
+resolves its three public data helpers lazily. Importing `hydro_freq.cli` no
+longer imports NumPy, Pandas, SciPy or Matplotlib; `explain` runs in about
+0.08 s from the shell while every other command is unchanged. Completion
+scripts now suggest terms after `explain`, and `tests/test_explain.py` checks
+content, aliases, JSON, exit codes and the absence of heavy imports.
+
+## Canonical decisions table
+
+Added `src/hydro_freq/decisions.py` as the single source of truth for 16 records:
+verified matches, deliberate differences, conventions and one "not verified"
+item. The PNG screenshots remain the evidence; the hardcoded `_Numeric/` files
+are explicitly excluded. `python3 -m hydro_freq.decisions --sync` regenerates
+`DECISIONS.md` and the marked section of `CHEAT_SHEET.md`; `--markdown` prints
+the document for review. `hydro-freq explain decisions` prints the full table
+and `explain hyfran` prints only the HYFRAN rows, both without importing the
+numerical engine. `tests/test_decisions.py` checks evidence paths, key numbers,
+renderings, JSON, marker idempotence and the lightweight import guarantee.
+
+Resolved two documentation conflicts while building this: the verified GEV MLE
+scale is `14.5090` (engine and screenshot transcription), not `14.5220` as
+shown in a user-edited `presentation.md` and an older generated
+`NERD_TUTORIAL.md`; the cheat sheet's "Gumbel 122 mm" is the MLE fit, while the
+default MoM fit gives 133 mm. The canonical table states both explicitly.
+`presentation.md` was left untouched as user-owned.

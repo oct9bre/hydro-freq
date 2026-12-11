@@ -2,7 +2,7 @@
 
 For people who would rather type commands than click through notebooks. Everything below was actually run against `notebooks/my_data.csv`.
 
-The notebook course is in [`notebooks/README.md`](notebooks/README.md). This file is the CLI cheat sheet with the *why* attached.
+The notebook course is in [`notebooks/README.md`](notebooks/README.md). This file is the CLI cheat sheet with the *why* attached. For exactly what was verified against HYFRAN and where we deliberately differ, see [`DECISIONS.md`](DECISIONS.md) or run `hydro-freq explain decisions`.
 
 ## 0. Setup
 
@@ -59,7 +59,7 @@ Estimator        Maximum Likelihood
 
 PARAMETERS
 Location         43.8002
-Scale            14.5220
+Scale            14.5090
 Shape            0.255857
 
 RETURN PERIODS
@@ -103,7 +103,7 @@ Estimator        Maximum Likelihood
 
 PARAMETERS
 Location         43.8002
-Scale            14.5220
+Scale            14.5090
 Shape            0.255857
 
 RETURN PERIODS
@@ -183,7 +183,7 @@ hydro-freq select my_data.csv -c flow -e mle -T 10 50 100 -n 300 -s 7 --n-bins 1
 hydro-freq hyfran --json
 ```
 
-GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.522, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
+GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.509, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
 
 The `_Numeric/` files under `Hyfran_Results/` are **hardcoded approximations**, not references.
 
@@ -237,7 +237,7 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 | HYFRAN check | `hydro-freq hyfran --json` |
 | Project | `... --save-project p.json` then `hydro-freq project run p.json` |
 | Plot | `hydro-freq plot -p out.png --plot-kind frequency data.csv -c flow` |
-| Tests | `python3 -m pytest` (522 passing) |
+| Tests | `python3 -m pytest` (545 passing) |
 
 ## 9. If something fails
 

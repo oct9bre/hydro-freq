@@ -14,6 +14,11 @@ All v1 behaviour and the `gumbel` CLI default are preserved.
 
 Production calculations live in importable modules under `src/hydro_freq/`.
 
+**What was actually verified?** `DECISIONS.md` is the canonical table of
+conventions, HYFRAN matches and deliberate differences. It and the cheat-sheet
+section are generated from `src/hydro_freq/decisions.py`; ask the CLI with
+`hydro-freq explain decisions` (or `explain hyfran` for the HYFRAN rows only).
+
 **Presenting it?** `CHEAT_SHEET.md` is a one-page printable summary;
 `presentation.md` is a 15-slide terminal deck for
 [`slides`](https://github.com/maaslalani/slides) (`~/Apps/slides-tui/bin/slides presentation.md`),
@@ -25,6 +30,23 @@ Production calculations live in importable modules under `src/hydro_freq/`.
 the series goes on to cover every use case. Prefer text? Try
 [`TUTORIAL.md`](TUTORIAL.md) for a hands-on walkthrough, or
 [`CONCEPTS.md`](CONCEPTS.md) for the plain-language theory.
+
+## Instant explanations
+
+Ask the CLI about a concept while you are reading a report:
+
+```bash
+hydro-freq explain p-value
+hydro-freq explain return period          # aliases work: T, u, alpha, k, L-moments
+hydro-freq explain chi-square -j          # clean JSON for scripts
+hydro-freq explain decisions              # full verified-decisions table
+hydro-freq explain --list                 # all 30 terms and aliases
+```
+
+`explain` is pure Python and loads no NumPy, Pandas, SciPy or Matplotlib, so it
+answers in about 0.08 s (other commands still pay the normal import cost).
+Unknown terms get a suggestion, never an automatic correction. It is the short
+answer; `CONCEPTS.md` and the notebooks remain the long answer.
 
 ## Installation / running
 
@@ -90,6 +112,8 @@ Available modules:
 | `uncertainty.py` | Parametric-bootstrap percentile confidence intervals |
 | `report.py` | Report assembly and JSON-safe output; no statistical formulas |
 | `cli.py` | CSV input, estimator and return-period selection, text/JSON output |
+| `explanations.py` | Short plain-language term explanations for `hydro-freq explain` (pure stdlib) |
+| `decisions.py` | Canonical conventions/verification table; generates `DECISIONS.md` and the cheat-sheet section |
 
 ### Reproducible projects (Python)
 
@@ -214,6 +238,8 @@ hydro-freq hyfran -j
 hydro-freq project show analysis.json -j
 hydro-freq project run analysis.json -j
 hydro-freq plot data.csv -c flow -p out.svg --plot-kind qq
+hydro-freq explain p-value                 # instant, no SciPy import
+hydro-freq explain --list -j               # machine-readable term index
 ```
 
 ```bash

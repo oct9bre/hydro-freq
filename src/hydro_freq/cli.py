@@ -26,36 +26,65 @@ for _thread_var in (
 ):
     os.environ.setdefault(_thread_var, "1")
 
-from hydro_freq import distributions
-from hydro_freq.compare import DEFAULT_REFERENCE, compare_hyfran_reference, format_comparison
-from hydro_freq.data import AMSData, load_ams_csv
-from hydro_freq.estimation import ESTIMATORS
-from hydro_freq.plotting_positions import PLOTTING_POSITION_FORMULAS
-from hydro_freq.project import (
-    AnalysisConfig,
-    HydrologicalDataset,
-    Project,
-    load_dataset_csv,
-    load_project,
-    run_project,
-    save_project,
+from hydro_freq.decisions import (
+    all_decisions,
+    format_text as format_decisions,
+    hyfran_decisions,
 )
-from hydro_freq.report import (
-    format_report_polished,
-    format_report_text,
-    report_to_dict,
-)
-from hydro_freq.selection import (
-    format_selection,
-    format_selection_polished,
-    model_selection_report,
+from hydro_freq.explanations import (
+    all_terms,
+    format_index,
+    format_term,
+    lookup,
+    suggest,
 )
 
 VERSION = "hydro-freq 0.1.0"
-SUBCOMMANDS = ("analyze", "compare", "hyfran", "project", "plot", "select")
+SUBCOMMANDS = (
+    "analyze", "compare", "hyfran", "project", "plot", "select", "explain",
+)
 COLOR_CHOICES = ("auto", "always", "never")
 FORMAT_CHOICES = ("text", "json", "csv")
 PLOT_KINDS = ("frequency", "return-period", "comparison", "qq")
+
+_ENGINE_LOADED = False
+
+
+def _load_engine() -> None:
+    """Import the numerical engine on first use.
+
+    ``explain`` needs none of these modules, so keeping them out of module
+    scope lets it answer in milliseconds instead of paying the SciPy/Pandas
+    startup cost.  Every other command reaches the engine through
+    :func:`build_parser`, which calls this idempotent loader first.
+    """
+    global _ENGINE_LOADED
+    global distributions, DEFAULT_REFERENCE, compare_hyfran_reference, format_comparison
+    global AMSData, load_ams_csv, ESTIMATORS, PLOTTING_POSITION_FORMULAS
+    global AnalysisConfig, HydrologicalDataset, Project, load_dataset_csv
+    global load_project, run_project, save_project
+    global format_report_polished, format_report_text, report_to_dict
+    global format_selection, format_selection_polished, model_selection_report
+    if _ENGINE_LOADED:
+        return
+    from hydro_freq import distributions
+    from hydro_freq.compare import (
+        DEFAULT_REFERENCE, compare_hyfran_reference, format_comparison,
+    )
+    from hydro_freq.data import AMSData, load_ams_csv
+    from hydro_freq.estimation import ESTIMATORS
+    from hydro_freq.plotting_positions import PLOTTING_POSITION_FORMULAS
+    from hydro_freq.project import (
+        AnalysisConfig, HydrologicalDataset, Project, load_dataset_csv,
+        load_project, run_project, save_project,
+    )
+    from hydro_freq.report import (
+        format_report_polished, format_report_text, report_to_dict,
+    )
+    from hydro_freq.selection import (
+        format_selection, format_selection_polished, model_selection_report,
+    )
+    _ENGINE_LOADED = True
 
 
 _ALL_OPTIONS: set[str] = set()
@@ -173,6 +202,8 @@ class FriendlyArgumentParser(argparse.ArgumentParser):
 EXAMPLES = """examples:
   hydro-freq analyze data.csv -c flow -d gev -e mle -T 10 100 -j
   hydro-freq compare data.csv -c flow -e mle
+  hydro-freq explain p-value
+  hydro-freq explain --list
   hydro-freq hyfran --json
   hydro-freq project run analysis.json
   echo 'flow\\n12\\n15\\n18' | hydro-freq analyze - -c flow
@@ -275,6 +306,7 @@ def _add_plot_flags(parser: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     """Construct the top-level parser and its subcommand parsers."""
+    _load_engine()
     parser = FriendlyArgumentParser(
         prog="hydro-freq",
         description="Hydrological frequency analysis (Gumbel/GEV/Normal/LogNormal/Gamma)",
@@ -360,6 +392,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--n-bins", type=int, default=None,
         help="Number of equal-probability chi-square bins (default: 10, or fewer for small samples)",
     )
+
+    explain_parser = subcommands.add_parser(
+        "explain", help="Explain a concept in plain language"
+    )
+    explain_parser.add_argument("term", nargs="?", help="Concept to explain")
+    explain_parser.add_argument(
+        "--list", action="store_true", help="List all available terms"
+    )
+    explain_parser.add_argument("-j", "--json", action="store_true", help="Emit JSON")
     _ALL_OPTIONS.clear()
     _ALL_ACTIONS.clear()
     _collect_options(parser)
@@ -368,16 +409,23 @@ def build_parser() -> argparse.ArgumentParser:
 
 def completion_script(shell: str) -> str:
     """Generate a small completion script from the parser's choices."""
+    _load_engine()
     subs = " ".join(SUBCOMMANDS)
     families = " ".join(distributions.available_families())
     estimators = " ".join(sorted(ESTIMATORS))
+    terms = " ".join(entry.term for entry in all_terms())
     if shell == "bash":
         return (
             "_hydro_freq() {\n"
             "  local cur=${COMP_WORDS[COMP_CWORD]}\n"
-            f"  local subs='{subs}' fam='{families}' est='{estimators}'\n"
+            f"  local subs='{subs}' fam='{families}' est='{estimators}' terms='{terms}'\n"
             "  case $COMP_CWORD in\n"
             "    1) COMPREPLY=($(compgen -W \"$subs --help --version --color --print-completion\" -- \"$cur\")) ;;\n"
+            "    2) if [[ ${COMP_WORDS[1]} == explain ]]; then\n"
+            "         COMPREPLY=($(compgen -W \"$terms --list --json\" -- \"$cur\"))\n"
+            "       else\n"
+            "         COMPREPLY=($(compgen -W \"$fam $est --value-column --return-periods --bootstrap --seed --n-bins --project --save-project --output --json --format --plot --plot-kind\" -- \"$cur\"))\n"
+            "       fi ;;\n"
             "    *) COMPREPLY=($(compgen -W \"$fam $est --value-column --return-periods --bootstrap --seed --n-bins --project --save-project --output --json --format --plot --plot-kind\" -- \"$cur\")) ;;\n"
             "  esac\n"
             "}\ncomplete -F _hydro_freq hydro-freq\n"
@@ -386,14 +434,16 @@ def completion_script(shell: str) -> str:
         return (
             "#compdef hydro-freq\n"
             f"_arguments '1:command:({subs})' "
+            f"'2:term:({terms})' "
             f"'*:option:(--value-column --return-periods --bootstrap --seed --n-bins --project "
-            "--save-project --output --json --format --plot --plot-kind)'\n"
+            "--save-project --output --json --format --plot --plot-kind --list)'\n"
         )
     return (
         "complete -c hydro-freq -f\n"
         f"complete -c hydro-freq -n '__fish_use_subcommand' -a '{subs}'\n"
         f"complete -c hydro-freq -n '__fish_seen_subcommand_from analyze compare plot' -a '{families}'\n"
         f"complete -c hydro-freq -n '__fish_seen_subcommand_from analyze compare hyfran' -a '{estimators}'\n"
+        f"complete -c hydro-freq -n '__fish_seen_subcommand_from explain' -a '{terms} --list --json'\n"
     )
 
 
@@ -636,10 +686,101 @@ def _make_plot(values: Any, fit: Any, intervals: Any, args: argparse.Namespace, 
     save_plot(axes, args.plot)
 
 
+_EXPLAIN_HELP = """usage: hydro-freq explain [-h] [--list] [-j] [term]
+
+Explain one Hydro-Freq concept in plain language.
+
+positional arguments:
+  term        Concept to explain (aliases such as u, alpha, k and T are accepted)
+
+options:
+  -h, --help  show this help message and exit
+  --list      list all available terms
+  -j, --json  emit a JSON object instead of text
+"""
+
+
+def _explain_main(argv: Sequence[str]) -> int:
+    """Render a plain-language explanation without importing the engine."""
+    parser = FriendlyArgumentParser(
+        prog="hydro-freq explain", add_help=False,
+        description="Explain one Hydro-Freq concept in plain language.",
+    )
+    parser.add_argument("term", nargs="?")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("-j", "--json", action="store_true")
+    parser.add_argument("-h", "--help", action="store_true")
+    args = parser.parse_args(list(argv))
+    if args.help:
+        print(_EXPLAIN_HELP)
+        return 0
+
+    if args.list or args.term is None:
+        if args.json:
+            payload = {
+                "terms": [
+                    {"term": entry.term, "title": entry.title, "one_line": entry.one_line}
+                    for entry in all_terms()
+                ]
+            }
+            print(json.dumps(payload, indent=2, sort_keys=True))
+        else:
+            print(format_index())
+        return 0
+
+    entry = lookup(args.term)
+    if entry is None:
+        message = f"error: unknown term '{args.term}'"
+        suggestion = suggest(args.term)
+        if suggestion:
+            message += f" (did you mean '{suggestion}'?)"
+        print(f"hydro-freq: {message}", file=sys.stderr)
+        print("Try 'hydro-freq explain --list' for the term list.", file=sys.stderr)
+        return 1
+
+    if args.json:
+        payload: dict[str, object] = entry.to_dict()
+        if entry.term == "decisions":
+            payload["decisions"] = [item.to_dict() for item in all_decisions()]
+        print(json.dumps(payload, indent=2, sort_keys=True))
+        return 0
+
+    if entry.term == "decisions":
+        print(format_decisions())
+    elif entry.term == "hyfran":
+        print(format_term(entry))
+        print()
+        print(format_decisions(hyfran_decisions()))
+    else:
+        print(format_term(entry))
+    return 0
+
+
+def _fast_explain_args(raw: list[str]) -> list[str] | None:
+    """Return explain tokens if this command can skip the numerical engine."""
+    index = 0
+    while index < len(raw):
+        token = raw[index]
+        if token == "--color":
+            index += 2
+        elif token.startswith("--color="):
+            index += 1
+        elif token == "--print-completion" or token.startswith("--print-completion="):
+            return None
+        else:
+            break
+    if index < len(raw) and raw[index] == "explain":
+        return raw[index + 1:]
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI; return 0 success, 1 data/runtime error (2 for usage)."""
-    parser = build_parser()
     raw = list(argv) if argv is not None else sys.argv[1:]
+    explain_args = _fast_explain_args(raw)
+    if explain_args is not None:
+        return _explain_main(explain_args)
+    parser = build_parser()
     try:
         rest, color, completion = _extract_globals(raw)
         if completion:
@@ -652,6 +793,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = parser.parse_args([command, *tokens])
         if command in ("analyze", "compare", "plot", "select") and args.csv is None and args.project is None:
             parser.error("provide a CSV path, '-' for stdin, or --project")
+
+        if command == "explain":
+            tokens_out: list[str] = []
+            if args.list:
+                tokens_out.append("--list")
+            if args.json:
+                tokens_out.append("-j")
+            if args.term:
+                tokens_out.append(args.term)
+            return _explain_main(tokens_out)
 
         if command == "hyfran":
             reference = json.loads(args.reference.read_text(encoding="utf-8"))

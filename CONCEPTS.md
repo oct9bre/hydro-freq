@@ -86,9 +86,11 @@ same estimator, repeat.
 
 The CLI is Unix-style: stdout is data, stderr is diagnostics, exit codes are
 0/1/2, `-` means stdin, and short flags such as `-c`, `-d`, `-e`, `-T`, `-n`,
-`-s`, `-j` work alongside the long names. Optional subcommands (`analyze`,
-`compare`, `hyfran`, `project`, `plot`) are available; the original single-command
-form is an alias for `analyze`. Colour is off unless on a TTY, and never in JSON.
+`-s`, `-j` work alongside the long names. Subcommands (`analyze`, `compare`,
+`hyfran`, `project`, `plot`, `select`, `explain`) are available; the original
+single-command form is an alias for `analyze`. `hydro-freq explain <term>` is
+the instant, plain-language answer to a vocabulary question; this guide is the
+long answer. Colour is off unless on a TTY, and never in JSON.
 
 ## 4. Module map
 
@@ -123,6 +125,8 @@ form is an alias for `analyze`. Colour is off unless on a TTY, and never in JSON
 | `_bootstrap.py` | Shared simulation/refit machinery and failure accounting. |
 | `report.py` | Format results as text or JSON-safe dictionaries. |
 | `cli.py` | Argument parsing and exit codes. |
+| `explanations.py` | Short plain-language term answers for `hydro-freq explain`; pure stdlib. |
+| `decisions.py` | Canonical table of conventions, verified HYFRAN matches and documented differences. |
 | `compare.py` | Compare results with a recorded reference, e.g. your HYFRAN table. |
 
 Only `report.py` and `cli.py` deal with presentation. Only `distributions/`
@@ -329,8 +333,13 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py`, `tests/test_hyfran_screenshots.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (522 tests at the time of writing, including
+The full suite is `python3 -m pytest` (545 tests at the time of writing, including
 the eleven tutorial notebooks).
+
+For the exact record of what was verified against the HYFRAN screenshots, what
+is a deliberate difference and what is merely a convention, see `DECISIONS.md`
+(or `hydro-freq explain decisions`). It is generated from `decisions.py` and is
+the single source of truth for those claims.
 
 ## 12. What is deliberately absent
 

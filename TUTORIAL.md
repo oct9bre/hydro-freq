@@ -466,5 +466,5 @@ print(result.fingerprint)
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
-Run `python3 -m pytest` at any time: there are 522 automated tests covering every
+Run `python3 -m pytest` at any time: there are 545 automated tests covering every
 module used above, including execution of all eleven tutorial notebooks.
