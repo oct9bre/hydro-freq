@@ -180,9 +180,18 @@ PYTHONPATH=src python3 -m hydro_freq.cli data.csv --value-column flow \
 ```
 
 `--plot` saves a `.png`, `.svg`, `.pdf`, `.jpg` or `.jpeg` file; available
-kinds are `frequency`, `return-period`, `comparison` and `qq`. Plotting functions
-in `plots.py` accept an optional Matplotlib `ax`, never call `show()`, and
-contain no statistical formulas.
+kinds are `frequency`, `return-period`, `comparison` and `qq`. Use `-p -` to
+write PNG bytes to stdout instead, with no text report — handy in a kitty
+terminal:
+
+```bash
+hydro-freq analyze data.csv -c flow -p - --plot-kind frequency | icat
+```
+
+`-p -` cannot be combined with `-j`, `--format` or `--output` (the CLI says so
+rather than silently discarding them). Plotting functions in `plots.py` accept
+an optional Matplotlib `ax`, never call `show()`, and contain no statistical
+formulas.
 
 Reproducible projects:
 
@@ -272,6 +281,8 @@ Conventions:
   and all caveats. `-V` / `--verbose` prints the complete technical report
   (reduced variate, full precision, likelihood label, all warnings). JSON and
   CSV output are unchanged. `select` follows the same polished/verbose split.
+  Both polished views end with a `LEARN MORE` block of `hydro-freq explain`
+  commands matched to the caveats actually shown; JSON/CSV gain no extra field.
 - `select` is fast by default: it reports ΔAIC/ΔBIC and raw KS/AD/chi-square
   statistics, with `p = —` and `Bootstrap: off (p-values not calibrated)`. Add
   `-n 100` (or more) for bootstrap p-values — that takes seconds to minutes.
@@ -468,7 +479,7 @@ SciPy cross-checks), return periods, plotting positions, statistics and
 bootstrap calibration with fixed seeds, confidence intervals, reporting, CLI
 text/JSON output, both the recorded HYFRAN comparison and the values read
 from the supplied HYFRAN screenshots (`tests/test_hyfran_screenshots.py`), and
-execution of all eleven tutorial notebooks (`tests/test_notebooks.py`).
+execution of all twelve tutorial notebooks (`tests/test_notebooks.py`).
 No private coursework dataset is required.
 
 ## Limitations

@@ -298,7 +298,10 @@ def _add_analysis_flags(
 
 
 def _add_plot_flags(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("-p", "--plot", metavar="PATH", help="Save a plot to PATH")
+    parser.add_argument(
+        "-p", "--plot", metavar="PATH",
+        help="Save a plot to PATH ('-' writes PNG bytes to stdout, no text report)",
+    )
     parser.add_argument(
         "--plot-kind", choices=PLOT_KINDS, default="frequency", help="Which plot to save"
     )
@@ -793,6 +796,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         args = parser.parse_args([command, *tokens])
         if command in ("analyze", "compare", "plot", "select") and args.csv is None and args.project is None:
             parser.error("provide a CSV path, '-' for stdin, or --project")
+        if getattr(args, "plot", None) == "-" and (
+            getattr(args, "json", False)
+            or getattr(args, "format", "text") != "text"
+            or getattr(args, "output", None)
+        ):
+            parser.error("-p - writes only the image; remove -j, --format or --output")
 
         if command == "explain":
             tokens_out: list[str] = []
@@ -890,6 +899,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         result = run_project(project)
         _make_plot(project.dataset.values, result.fit, result.intervals, args, project.config.estimator)
+        if getattr(args, "plot", None) == "-":
+            return 0
         _emit(_render(result, args, color), args)
         return 0
     except (ValueError, TypeError, RuntimeError, OSError) as exc:

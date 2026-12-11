@@ -26,7 +26,7 @@ END = "<!-- END GENERATED FACTS -->"
 class Facts:
     """Verified values and the settings behind the recorded fingerprint."""
 
-    test_count: int = 553
+    test_count: int = 557
     gev_loc: float = 43.8002
     gev_scale: float = 14.5090
     gev_xi: float = 0.255857
@@ -79,7 +79,7 @@ def tutorial_block() -> str:
     return "\n".join(
         [
             f"Run `python3 -m pytest` at any time: {FACTS.test_count} automated tests",
-            "cover every module used above, including execution of all eleven tutorial",
+            "cover every module used above, including execution of all twelve tutorial",
             "notebooks. Verified reference values: " + _summary(),
             "Provenance and deliberate differences: `DECISIONS.md`.",
         ]
@@ -137,7 +137,7 @@ def concepts_block() -> str:
     return "\n".join(
         [
             f"The full suite is `python3 -m pytest` ({FACTS.test_count} tests at the",
-            "time of writing, including the eleven tutorial notebooks). Verified",
+            "time of writing, including the twelve tutorial notebooks). Verified",
             "reference values: " + _summary(),
         ]
     )

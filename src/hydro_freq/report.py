@@ -308,6 +308,23 @@ _STATISTIC_LABELS = {
 }
 
 
+def _explain_terms(report: AnalysisReport) -> list[str]:
+    """Terms that explain the caveats and conventions in this report."""
+    terms = ["return-period", "loc", "scale"]
+    if report.fit["distribution"] == "gev":
+        terms.append("xi")
+    if report.diagnostics:
+        terms.append("p-value")
+        if "chi2" in report.diagnostics:
+            terms.append("chi-square")
+        terms.append("bootstrap")
+    if report.quantile_intervals is not None:
+        terms.extend(["intervals", "bootstrap"])
+    if any("likelihood" in warning for warning in report.warnings):
+        terms.append("aic")
+    return list(dict.fromkeys(terms))
+
+
 def format_report_polished(report: AnalysisReport, fingerprint: str) -> str:
     """Return the default, reader-friendly text rendering of ``report``.
 
@@ -416,5 +433,7 @@ def format_report_polished(report: AnalysisReport, fingerprint: str) -> str:
     if report.warnings:
         lines.extend(["", "NOTES"])
         lines.extend(f"  - {warning}" for warning in report.warnings)
+    lines.extend(["", "LEARN MORE"])
+    lines.extend(f"  hydro-freq explain {term}" for term in _explain_terms(report))
     lines.extend(["", f"Analysis fingerprint: {fingerprint}"])
     return "\n".join(lines)

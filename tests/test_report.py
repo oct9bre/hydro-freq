@@ -85,6 +85,8 @@ def test_polished_report_keeps_caveats_and_full_fingerprint() -> None:
     assert "Quantile (m3/s)" in text
     assert "Analysis fingerprint: abc123full" in text
     assert "do not maximise the likelihood" in text
+    assert "hydro-freq explain aic" in text
+    assert "hydro-freq explain return-period" in text
     assert "reduced_variate" not in text
 
 

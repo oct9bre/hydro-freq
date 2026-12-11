@@ -4,7 +4,8 @@ The notebooks are the onboarding path for new users, so a silently broken cell
 is a documentation bug.  These tests run every notebook in order with a fresh
 namespace and check that no cell raises.  Execution uses the dependency-free
 runner in :mod:`notebook_runner` because nbformat/nbclient are not installed.
-There are eleven notebooks, including the `my_data.csv` case study.
+There are twelve notebooks, including the `my_data.csv` case study and the
+sensitivity stress test.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ EXPECTED = (
     "08_hyfran_validation",
     "09_recipe_book",
     "10_case_study_my_data",
+    "11_sensitivity",
 )
 
 

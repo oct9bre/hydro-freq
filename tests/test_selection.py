@@ -74,6 +74,8 @@ def test_polished_selection_keeps_caveats_and_full_fingerprint() -> None:
     assert "EVIDENCE (ranked by delta AIC" in text
     assert "Analysis fingerprint: abc123full" in text
     assert "does not choose a distribution" in text
+    assert "hydro-freq explain select" in text
+    assert "hydro-freq explain p-value" in text
     assert "chi2_low_expected_count" not in text
     json.dumps(result.to_dict(), allow_nan=False)
 

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -105,3 +108,36 @@ def test_cli_rejects_unsupported_plot_suffix(
     assert code == 1
     assert captured.out == ""
     assert "Unsupported plot suffix" in captured.err
+
+
+def test_save_plot_to_stdout_writes_png(capsysbinary: pytest.CaptureFixture[bytes]) -> None:
+    ax = plot_qq(SAMPLE, FIT)
+    save_plot(ax, "-")
+    data = capsysbinary.readouterr().out
+    assert data.startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_cli_plot_to_stdout_emits_only_image(tmp_path: Path) -> None:
+    csv = tmp_path / "series.csv"
+    csv.write_text("flow\n" + "\n".join(str(v) for v in SAMPLE) + "\n", encoding="utf-8")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1] / "src")
+    result = subprocess.run(
+        [sys.executable, "-m", "hydro_freq.cli", "plot", str(csv), "-c", "flow", "-p", "-"],
+        capture_output=True, env=env, check=False,
+    )
+    assert result.returncode == 0
+    assert result.stdout.startswith(b"\x89PNG\r\n\x1a\n")
+    assert b"HYDRO-FREQ" not in result.stdout
+    assert b"frequency" not in result.stdout
+
+
+def test_cli_rejects_json_with_stdout_plot(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv = tmp_path / "series.csv"
+    csv.write_text("flow\n" + "\n".join(str(v) for v in SAMPLE) + "\n", encoding="utf-8")
+    with pytest.raises(SystemExit) as exc:
+        main(["plot", str(csv), "-c", "flow", "-p", "-", "-j"])
+    assert exc.value.code == 2
+    assert "writes only the image" in capsys.readouterr().err

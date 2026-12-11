@@ -129,7 +129,7 @@ equivalent CLI command. Two bundled CSVs need no downloads; every random step
 uses an explicit seed. Outputs (tables and figures) are saved in the `.ipynb`
 files so the series can be read without a kernel. `tests/notebook_runner.py`
 executes notebooks with no nbformat/nbconvert dependency;
-`tests/test_notebooks.py` re-runs all eleven and checks for errors. Personal
+`tests/test_notebooks.py` re-runs all twelve and checks for errors. Personal
 scratch notebooks in `notebooks/` are allowed and are not executed by the suite.
 The two old v1
 notebooks in `examples/` are preserved with pointers to the new series.
@@ -229,3 +229,22 @@ preserved. The fingerprint is a labelled historical snapshot, not a live value.
 of surrounding text, CLI output, and that `FACTS.test_count` matches
 `pytest --collect-only` — so adding a test now fails loudly until the single
 constant is updated and the docs are synced.
+
+## Teaching pass
+
+Added `notebooks/11_sensitivity.ipynb`: with seed 7, it compares the 100-year
+estimate across Gumbel/GEV × MoM/MLE/PWM, with and without the last ten years,
+and with 100 vs 200 bootstrap replicates. It separates model uncertainty from
+Monte Carlo noise, has saved outputs, and needs no downloads. The notebook
+series is now twelve and `tests/test_notebooks.py` executes all of them.
+
+Both polished reports now end with a `LEARN MORE` block: `analyze` chooses
+`explain` terms from the caveats actually present (return period, parameters,
+xi, p-values, chi-square, bootstrap, intervals, AIC), while `select` points to
+`select`, `aic`, `bic`, `xi` and `p-value`. JSON/CSV output is unchanged.
+
+`-p -` now writes the plot as PNG bytes to stdout with no text report, so
+`hydro-freq analyze ... -p - | icat` works in a kitty terminal. Combining it
+with `-j`, `--format` or `--output` is a usage error rather than a silent
+override. `save_plot` handles the stream path; file paths still require a
+supported suffix.

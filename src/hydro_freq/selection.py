@@ -404,5 +404,16 @@ def format_selection_polished(result: SelectionResult, fingerprint: str) -> str:
 
     lines.extend(["", "NOTES"])
     lines.extend(f"  - {note}" for note in result.notes)
+    lines.extend(
+        [
+            "",
+            "LEARN MORE",
+            "  hydro-freq explain select",
+            "  hydro-freq explain aic",
+            "  hydro-freq explain bic",
+            "  hydro-freq explain xi",
+            "  hydro-freq explain p-value",
+        ]
+    )
     lines.extend(["", f"Analysis fingerprint: {fingerprint}"])
     return "\n".join(lines)
