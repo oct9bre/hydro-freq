@@ -26,12 +26,6 @@ Numbers shared by the prose docs live in `src/hydro_freq/canonical.py`; run
 verifies the generated blocks are current. Text outside the marked blocks is
 never rewritten.
 
-**Presenting it?** `CHEAT_SHEET.md` is a one-page printable summary;
-`presentation.md` is a 15-slide terminal deck for
-[`slides`](https://github.com/maaslalani/slides) (`~/Apps/slides-tui/bin/slides presentation.md`),
-`demo.cast` is an asciinema recording (`asciinema play demo.cast`), and
-`NERD_TUTORIAL.md` is the CLI-first cheat sheet.
-
 **New here? Start with the [notebook tutorial](notebooks/README.md)** —
 `00_quickstart.ipynb` gets you to a 100-year flood estimate in five minutes, and
 the series goes on to cover every use case. Prefer text? Try

@@ -268,7 +268,7 @@ Full provenance: `DECISIONS.md` or `hydro-freq explain decisions`.
 
 ## 10. Go deeper
 
-- `presentation.md` — the 15-slide terminal deck (`~/Apps/slides-tui/bin/slides presentation.md`).
+- `presentation.md` — a 15-slide terminal deck (requires the `slides` tool).
 - `demo.cast` — asciinema recording (`asciinema play demo.cast`).
 - `notebooks/00_quickstart.ipynb` — the beginner path.
 - `CONCEPTS.md`, `README.md`, `SPEC.md`, `TESTING.md`.
