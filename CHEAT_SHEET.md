@@ -21,18 +21,23 @@ Full table with evidence: `DECISIONS.md` or `hydro-freq explain decisions`.
 Screenshots are ground truth; `_Numeric/` files are hardcoded approximations.
 <!-- END GENERATED DECISIONS -->
 
+<!-- BEGIN GENERATED FACTS -->
 ## Numbers to remember
 
 | Item | Value |
 |---|---|
 | `q = 1 − 1/T` | 100-year = **1% exceedance in any one year** |
 | GEV MLE | `loc=43.8002`, `scale=14.5090`, `xi=+0.255857` |
-| HYFRAN labels | `u=43.8002`, `alpha=14.509`, `k=−0.255857 = −xi` |
-| T = 10 / 50 / 100 | **87.9 / 141.0 / 171.1 mm** |
-| Gumbel MoM (default) at T = 100 | **133 mm** — `xi = 0`, lighter tail than GEV |
-| Gumbel MLE at T = 100 | **122 mm** — exact solution; HYFRAN printed 123 mm |
+| HYFRAN labels | `u=43.8002`, `alpha=14.509`, `k=-0.255857 = −xi` |
+| T = 10 / 50 / 100 | **87.95 / 140.98 / 171.08 mm** |
+| Gumbel MoM (default) at T = 100 | **133.19 mm** — `xi = 0`, lighter tail than GEV |
+| Gumbel MLE at T = 100 | **122.17 mm** — exact solution; HYFRAN printed 123 mm |
 | χ² | `3.3188`, 10 bins, `df=6` — HYFRAN printed `3.32` |
 | AIC / BIC | `613.19 / 619.89` (GEV MLE) |
+
+Snapshot fingerprint from the recorded run (`-d gev -e mle -T 10 50 100 --diagnostics --intervals --confidence-level 0.9 -n 300 -s 7 --n-bins 10`):
+`fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a`. This is evidence of one historical run, not a live value.
+<!-- END GENERATED FACTS -->
 
 ## Commands (run from `notebooks/`)
 

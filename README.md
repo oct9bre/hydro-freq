@@ -19,6 +19,11 @@ conventions, HYFRAN matches and deliberate differences. It and the cheat-sheet
 section are generated from `src/hydro_freq/decisions.py`; ask the CLI with
 `hydro-freq explain decisions` (or `explain hyfran` for the HYFRAN rows only).
 
+Numbers shared by the prose docs live in `src/hydro_freq/canonical.py`; run
+`python3 -m hydro_freq.canonical --sync` after changing them, and `--check`
+verifies the generated blocks are current. Text outside the marked blocks is
+never rewritten.
+
 **Presenting it?** `CHEAT_SHEET.md` is a one-page printable summary;
 `presentation.md` is a 15-slide terminal deck for
 [`slides`](https://github.com/maaslalani/slides) (`~/Apps/slides-tui/bin/slides presentation.md`),
@@ -114,6 +119,7 @@ Available modules:
 | `cli.py` | CSV input, estimator and return-period selection, text/JSON output |
 | `explanations.py` | Short plain-language term explanations for `hydro-freq explain` (pure stdlib) |
 | `decisions.py` | Canonical conventions/verification table; generates `DECISIONS.md` and the cheat-sheet section |
+| `canonical.py` | Shared verified numbers; regenerates marked facts blocks in the docs with `--sync` |
 
 ### Reproducible projects (Python)
 

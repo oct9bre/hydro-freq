@@ -225,6 +225,22 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 
 ## 8. Quick reference
 
+<!-- BEGIN GENERATED FACTS -->
+Verification: `553 tests passing` — GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
+
+| Item | Canonical value |
+|---|---|
+| Tests | `python3 -m pytest` (553 passing) |
+| GEV MLE | `loc=43.8002, scale=14.5090, xi=+0.255857` |
+| HYFRAN labels | `u=43.8002, alpha=14.509, k=-0.255857` |
+| GEV T=10 / 50 / 100 | `87.95 / 140.98 / 171.08 mm` |
+| Gumbel T=100 | MoM `133.19 mm`; MLE `122.17 mm` |
+| χ² | `3.3188`, 10 bins, `df=6` — HYFRAN `3.32` |
+| AIC / BIC | `613.19 / 619.89` (GEV MLE) |
+
+Full provenance: `DECISIONS.md` or `hydro-freq explain decisions`.
+<!-- END GENERATED FACTS -->
+
 | Task | Command |
 |---|---|
 | Fit GEV MLE | `hydro-freq analyze data.csv -c flow -d gev -e mle -T 10 100` |
@@ -237,7 +253,6 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 | HYFRAN check | `hydro-freq hyfran --json` |
 | Project | `... --save-project p.json` then `hydro-freq project run p.json` |
 | Plot | `hydro-freq plot -p out.png --plot-kind frequency data.csv -c flow` |
-| Tests | `python3 -m pytest` (545 passing) |
 
 ## 9. If something fails
 

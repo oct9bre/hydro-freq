@@ -127,6 +127,7 @@ long answer. Colour is off unless on a TTY, and never in JSON.
 | `cli.py` | Argument parsing and exit codes. |
 | `explanations.py` | Short plain-language term answers for `hydro-freq explain`; pure stdlib. |
 | `decisions.py` | Canonical table of conventions, verified HYFRAN matches and documented differences. |
+| `canonical.py` | Shared verified numbers; regenerates the marked facts blocks in four docs. |
 | `compare.py` | Compare results with a recorded reference, e.g. your HYFRAN table. |
 
 Only `report.py` and `cli.py` deal with presentation. Only `distributions/`
@@ -333,8 +334,11 @@ with other analysis options is an error, so settings cannot be silently changed.
 | HYFRAN comparison | `tests/test_compare_hyfran.py`, `tests/test_hyfran_screenshots.py` |
 | shared layering | `tests/test_layering.py` |
 
-The full suite is `python3 -m pytest` (545 tests at the time of writing, including
-the eleven tutorial notebooks).
+<!-- BEGIN GENERATED FACTS -->
+The full suite is `python3 -m pytest` (553 tests at the
+time of writing, including the eleven tutorial notebooks). Verified
+reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
+<!-- END GENERATED FACTS -->
 
 For the exact record of what was verified against the HYFRAN screenshots, what
 is a deliberate difference and what is merely a convention, see `DECISIONS.md`

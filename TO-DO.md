@@ -212,3 +212,20 @@ shown in a user-edited `presentation.md` and an older generated
 `NERD_TUTORIAL.md`; the cheat sheet's "Gumbel 122 mm" is the MLE fit, while the
 default MoM fit gives 133 mm. The canonical table states both explicitly.
 `presentation.md` was left untouched as user-owned.
+
+## Generated facts blocks
+
+Added `src/hydro_freq/canonical.py` as the single source of truth for the
+numbers that were previously copied by hand: test count, GEV MLE parameters and
+quantiles, the two Gumbel T=100 values, chi-square, AIC/BIC and the recorded
+fingerprint. `python3 -m hydro_freq.canonical --sync` re-renders one marked
+block in each of `TUTORIAL.md`, `NERD_TUTORIAL.md`, `CHEAT_SHEET.md` and
+`CONCEPTS.md`; `--check` reports drift and `--facts` prints the values as JSON.
+Only text between `<!-- BEGIN GENERATED FACTS -->` and `<!-- END GENERATED
+FACTS -->` is rewritten, so teaching prose and user edits outside it are
+preserved. The fingerprint is a labelled historical snapshot, not a live value.
+
+`tests/test_canonical.py` checks marker uniqueness, idempotence, preservation
+of surrounding text, CLI output, and that `FACTS.test_count` matches
+`pytest --collect-only` — so adding a test now fails loudly until the single
+constant is updated and the docs are synced.
