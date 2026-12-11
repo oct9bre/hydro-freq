@@ -1,9 +1,10 @@
 """Checks against values read directly from the HYFRAN result screenshots.
 
-The PNG files under ``Hyfran_Results/`` are the primary evidence.  The JSON/CSV
-files under ``Hyfran_Results/_Numeric/`` are *not* used as references here:
-``generate_numeric.py`` shows they were hardcoded approximations, not values
-extracted from the screenshots (the Gumbel table is labelled "approximate").
+The user-supplied HYFRAN result screenshots were the primary evidence; they
+were consulted during development but are **not redistributed** with this
+project. Convenience JSON/CSV files accompanying them are *not* references:
+their values were hardcoded approximations, not extracted from the screenshots
+(the Gumbel table was labelled "approximate").
 
 HYFRAN labels the GEV parameters ``u`` (loc), ``alpha`` (scale) and ``k``;
 ``k`` is SciPy's ``c``, so our ``xi = -k``.
@@ -30,7 +31,7 @@ X = np.array(REFERENCE["ams"])
 PERIODS = np.array([1.4286, 2, 3, 5, 10, 20, 50, 100, 200, 1000, 2000, 10000])
 Q = 1.0 - 1.0 / PERIODS
 
-# Values transcribed from the "Resultats" tabs of Hyfran_Results/<family>/<method>/
+# Values transcribed from the HYFRAN "Resultats" screenshots (not redistributed).
 SCREENSHOTS = {
     ("gumbel", "mom"): {
         "u": 45.3914, "alpha": 19.0869, "k": 0.0,

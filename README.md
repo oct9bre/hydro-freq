@@ -13,6 +13,8 @@ All three estimators (MLE, MoM, L-moments) are available for every family.
 All v1 behaviour and the `gumbel` CLI default are preserved.
 
 Production calculations live in importable modules under `src/hydro_freq/`.
+Released under the [MIT license](LICENSE); see [NOTICE.md](NOTICE.md) for how
+the HYFRAN reference material and the sample data are handled.
 
 **What was actually verified?** `DECISIONS.md` is the canonical table of
 conventions, HYFRAN matches and deliberate differences. It and the cheat-sheet
@@ -433,9 +435,10 @@ A recorded reference comparison is available in `examples/hyfran_reference.json`
 and `hydro_freq.compare`. For the supplied 69-value precipitation series and
 HYFRAN's GEV quantiles (70.3, 87.9, 108, 141, 171, 207, 319 mm for
 T = 5…1000 years), **GEV MLE reproduces all seven quantiles to within 0.34 mm** —
-within half a unit in the last reported digit. The user-supplied screenshots
-under `Hyfran_Results/` confirm the estimator ("Maximum de vraisemblance") and
-show parameters `u = 43.8002`, `alpha = 14.509`, `k = -0.255857` (our `xi = -k`),
+within half a unit in the last reported digit. The user-supplied HYFRAN
+screenshots were consulted during development but are **not redistributed**;
+they confirm the estimator ("Maximum de vraisemblance") and show parameters
+`u = 43.8002`, `alpha = 14.509`, `k = -0.255857` (our `xi = -k`),
 which our GEV MLE matches to the printed precision. All 12 screenshot quantiles
 (T = 1.4286…10000) agree within 0.44 mm. Gumbel MoM and PWM parameters also
 match exactly (`u = 45.3914, alpha = 19.0869` and `u = 45.562, alpha = 18.7914`),
@@ -458,9 +461,10 @@ Two differences are documented rather than silently changed:
   to 0.001, but we keep our documented convention instead of switching
   estimators silently.
 
-The JSON/CSV files under `Hyfran_Results/_Numeric/` are **not** verification
-references: `generate_numeric.py` shows their quantiles were hardcoded
-approximations (the Gumbel table is labelled "approximate values"). Gumbel v1
+The convenience JSON/CSV files that accompanied those screenshots were **not**
+verification references: their quantiles were hardcoded approximations (the
+Gumbel table was labelled "approximate values"), and they are not redistributed.
+Gumbel v1
 cannot reproduce the GEV table at all: its `ξ = 0` tail is much lighter (177 mm
 vs 319 mm at T = 1000). Compare in the order given in `TESTING.md`: active
 sample size, mean/std, parameters, quantiles, then uncertainty. HYFRAN's

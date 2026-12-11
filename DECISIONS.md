@@ -5,9 +5,9 @@
 
 This is the single source of truth for what was verified against the
 HYFRAN screenshots, what is a deliberate difference, and what is simply a
-convention. The PNG screenshots are the primary evidence; the JSON/CSV
-files under `Hyfran_Results/_Numeric/` are hardcoded approximations and
-are not used as references.
+convention. The user-supplied HYFRAN screenshots were the primary evidence
+but are not redistributed. Convenience JSON/CSV files accompanying them
+were hardcoded approximations and were not used as references.
 
 ## Decision table
 

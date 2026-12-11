@@ -1,6 +1,44 @@
+# Python / caches
 __pycache__/
 *.py[cod]
 .pytest_cache/
-*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# Packaging / build
 build/
 dist/
+*.egg-info/
+*.egg
+.eggs/
+.venv/
+venv/
+env/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Personal scratch — never publish
+notebooks/10_my_data.ipynb
+notebooks/T
+notebooks/result_gev_mle.csv
+plots/
+
+# Internal build notes (untracked with git rm --cached)
+AGENTS.md
+ARCHITECTURE.md
+IMPLEMENTATION.md
+TO-DO.md
+
+# Secrets / local config
+.env
+*.pem
+*.key

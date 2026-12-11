@@ -539,8 +539,9 @@ _TERMS: tuple[Explanation, ...] = (
         one_line="One canonical table: what matched, what differs, and what is a convention.",
         text=(
             "Hydro-Freq keeps one canonical table of verified results, deliberate "
-            "differences and conventions. The PNG screenshots are the evidence; the "
-            "hardcoded files under Hyfran_Results/_Numeric/ are not.\n\n"
+            "differences and conventions. User-supplied HYFRAN screenshots were the "
+            "evidence but are not redistributed; convenience hardcoded files were "
+            "not used.\n\n"
             "This command prints the whole table. 'explain hyfran' prints only the "
             "rows about HYFRAN. DECISIONS.md and the generated section of "
             "CHEAT_SHEET.md come from the same source, so they cannot drift."

@@ -185,7 +185,7 @@ hydro-freq hyfran --json
 
 GEV MLE on the reference sample reproduces the screenshot parameters (`u=43.8002, alpha=14.509, k=−0.255857`) and chi-square (`3.3188` vs `3.32`, 10 classes, df=6). Two differences are documented, not hidden: our Gumbel MLE is the exact solution with higher likelihood than HYFRAN's printed fit, and GEV MoM uses a different moment convention.
 
-The `_Numeric/` files under `Hyfran_Results/` are **hardcoded approximations**, not references.
+The convenience `_Numeric/` files that accompanied the screenshots were **hardcoded approximations**, not references, and are not redistributed.
 
 ## 6. Save and replay a project
 
