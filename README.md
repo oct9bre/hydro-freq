@@ -51,20 +51,39 @@ answer; `CONCEPTS.md` and the notebooks remain the long answer.
 
 ## Installation / running
 
-Dependencies (NumPy, SciPy, Pandas; pytest for tests) are already available in the
-environment. No virtual environment is required. When running from the repository
-root, pytest supplies `src/` on the path; for scripts use:
+Requires **Python 3.10+**. `pip` installs the runtime libraries (NumPy, SciPy,
+Pandas, Matplotlib) automatically from `pyproject.toml` — you do not install
+them by hand. There is no PyPI release yet.
+
+### 1. Install from GitHub (recommended)
 
 ```bash
-PYTHONPATH=src python3 your_script.py
-```
-
-Optionally install the package and CLI entry point:
-
-```bash
+git clone https://github.com/oct9bre/hydro-freq.git
+cd hydro-freq
 python3 -m pip install -e .
 hydro-freq --help
 ```
+
+`-e` means editable: keep the folder if you want to change the code. To run the
+tests too:
+
+```bash
+python3 -m pip install -e '.[dev]'
+python3 -m pytest
+```
+
+Quote `.[dev]` in zsh — unquoted, the shell treats it as a glob and fails.
+
+### 2. Optional virtual environment
+
+For isolation on a fresh machine, create one before installing:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+```
+
+Two commands are installed: `hydro-freq` and `hydro-freq-compare`.
 
 ## Python API
 
