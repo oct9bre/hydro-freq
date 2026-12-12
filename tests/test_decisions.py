@@ -88,24 +88,26 @@ def test_cheatsheet_section_has_markers_and_key_rows() -> None:
 
 
 def test_sync_is_idempotent(tmp_path: Path) -> None:
-    cheat = tmp_path / "CHEAT_SHEET.md"
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
+    cheat = tmp_path / "docs" / "cheat-sheet.md"
     cheat.write_text(
         "intro\n<!-- BEGIN GENERATED DECISIONS -->\nstale\n"
         "<!-- END GENERATED DECISIONS -->\noutro\n",
         encoding="utf-8",
     )
     written = sync(tmp_path)
-    assert written == [str(tmp_path / "DECISIONS.md"), str(cheat)]
+    assert written == [str(tmp_path / "docs" / "decisions.md"), str(cheat)]
     first = cheat.read_text(encoding="utf-8")
     assert "stale" not in first
     assert "intro" in first and "outro" in first
     sync(tmp_path)
     assert cheat.read_text(encoding="utf-8") == first
-    assert (tmp_path / "DECISIONS.md").read_text(encoding="utf-8") == format_markdown()
+    assert (tmp_path / "docs" / "decisions.md").read_text(encoding="utf-8") == format_markdown()
 
 
 def test_sync_requires_markers(tmp_path: Path) -> None:
-    (tmp_path / "CHEAT_SHEET.md").write_text("no markers here\n", encoding="utf-8")
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "docs" / "cheat-sheet.md").write_text("no markers here\n", encoding="utf-8")
     with pytest.raises(ValueError, match="markers"):
         sync(tmp_path)
 

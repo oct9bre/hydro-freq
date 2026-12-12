@@ -228,4 +228,4 @@ I tried to **understand** it — then prove exactly where I agree and where I do
 Questions?  (or press Ctrl+E on slide 5 again)
 ```
 
-`hydro-freq --help` · `notebooks/README.md` · `python3 -m pytest`
+`hydro-freq --help` · `../notebooks/README.md` · `python3 -m pytest`

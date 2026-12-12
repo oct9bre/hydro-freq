@@ -2,7 +2,7 @@
 
 For people who would rather type commands than click through notebooks. Everything below was actually run against `notebooks/my_data.csv`.
 
-The notebook course is in [`notebooks/README.md`](notebooks/README.md). This file is the CLI cheat sheet with the *why* attached. For exactly what was verified against HYFRAN and where we deliberately differ, see [`DECISIONS.md`](DECISIONS.md) or run `hydro-freq explain decisions`.
+The notebook course is in [`../notebooks/README.md`](../notebooks/README.md). This file is the CLI cheat sheet with the *why* attached. For exactly what was verified against HYFRAN and where we deliberately differ, see [`decisions.md`](decisions.md) or run `hydro-freq explain decisions`.
 
 ## 0. Setup
 
@@ -238,7 +238,7 @@ Verification: `562 tests passing` — GEV MLE: loc=43.8002, scale=14.5090, xi=0.
 | χ² | `3.3188`, 10 bins, `df=6` — HYFRAN `3.32` |
 | AIC / BIC | `613.19 / 619.89` (GEV MLE) |
 
-Full provenance: `DECISIONS.md` or `hydro-freq explain decisions`.
+Full provenance: `docs/decisions.md` or `hydro-freq explain decisions`.
 <!-- END GENERATED FACTS -->
 
 | Task | Command |
@@ -271,4 +271,4 @@ Full provenance: `DECISIONS.md` or `hydro-freq explain decisions`.
 - `presentation.md` — a 15-slide terminal deck (requires the `slides` tool).
 - `demo.cast` — asciinema recording (`asciinema play demo.cast`).
 - `notebooks/00_quickstart.ipynb` — the beginner path.
-- `CONCEPTS.md`, `README.md`, `SPEC.md`, `TESTING.md`.
+- `concepts.md`, `../README.md`, `spec.md`, `testing.md`.

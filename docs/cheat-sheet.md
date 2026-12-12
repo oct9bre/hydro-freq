@@ -7,7 +7,7 @@
 <!-- BEGIN GENERATED DECISIONS -->
 ## Decisions at a glance
 
-Full table with evidence: `DECISIONS.md` or `hydro-freq explain decisions`.
+Full table with evidence: `docs/decisions.md` or `hydro-freq explain decisions`.
 
 | Topic | Status | Hydro-Freq | HYFRAN / alternative |
 |---|---|---|---|
@@ -106,4 +106,4 @@ A headerless CSV makes pandas eat the first value as the column name → 68 inst
 
 Stuck on a word? `hydro-freq explain <term>` (or `explain --list`) answers instantly.
 
-`hydro-freq --help` · `presentation.md` · `NERD_TUTORIAL.md` · `notebooks/README.md`
+`hydro-freq --help` · `presentation.md` · `nerd-tutorial.md` · `../notebooks/README.md`

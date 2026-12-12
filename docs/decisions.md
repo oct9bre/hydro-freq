@@ -17,18 +17,18 @@ were hardcoded approximations and were not used as references.
 | GEV MLE parameters | Matched | loc=43.8002, scale=14.5090, xi=+0.255857 | HYFRAN: u=43.8002, alpha=14.509, k=-0.255857 | `tests/test_hyfran_screenshots.py` |
 | GEV MLE quantiles | Matched | T=10: 87.9 mm; T=50: 141.0 mm; T=100: 171.0 mm | HYFRAN: 87.9 / 141.0 / 171.0 mm (three significant figures) | `examples/hyfran_reference.json` |
 | GEV shape sign | Convention | xi; xi=0 reduces exactly to Gumbel | HYFRAN prints k=-xi; scipy.stats.genextreme uses c=-xi | `tests/test_distributions_gev.py` |
-| Parameter names | Convention | loc and scale everywhere, including JSON and reports | HYFRAN labels the same quantities u and alpha | `CONCEPTS.md section 10` |
+| Parameter names | Convention | loc and scale everywhere, including JSON and reports | HYFRAN labels the same quantities u and alpha | `docs/concepts.md section 10` |
 | Gumbel MoM (the default) | Matched | loc=45.3914, scale=19.0869; T=100 = 133.19 mm | HYFRAN screenshot: u=45.3914, alpha=19.0869; X100=133 mm | `tests/test_hyfran_screenshots.py` |
 | Gumbel MLE | Deliberate difference | loc=45.9299, scale=16.5729; T=100 = 122.17 mm; logL=-306.3638 | HYFRAN prints u=45.8308, alpha=16.7675; X100=123 mm; logL=-306.3741 | `tests/test_hyfran_screenshots.py` |
 | GEV MoM | Deliberate difference | population variance (ddof=0) and biased skewness | HYFRAN uses sample variance (ddof=1) and bias-corrected skewness | `tests/test_hyfran_screenshots.py` |
 | Chi-square statistic and bins | Matched | X2=3.3188; 10 equal-probability bins; df=6 | HYFRAN: X2=3.32; 10 classes; ddl=6 | `tests/test_hyfran_screenshots.py` |
-| Goodness-of-fit p-values | Deliberate difference | bootstrap-calibrated; parameters refit from each simulated sample | HYFRAN reports asymptotic chi-square p=0.7679 | `CONCEPTS.md section 5` |
+| Goodness-of-fit p-values | Deliberate difference | bootstrap-calibrated; parameters refit from each simulated sample | HYFRAN reports asymptotic chi-square p=0.7679 | `docs/concepts.md section 5` |
 | Bootstrap quantile intervals | Not verified | percentile intervals from our own parametric bootstrap | HYFRAN uncertainty settings not recorded in the supplied result | `examples/hyfran_reference.json` |
-| Return-period convention | Convention | q = 1 - 1/T; quantile x(q) = loc - scale * ln(-ln(q)) for Gumbel | Common shorthand: '100-year flood' means 1% exceedance per year | `SPEC.md` |
+| Return-period convention | Convention | q = 1 - 1/T; quantile x(q) = loc - scale * ln(-ln(q)) for Gumbel | Common shorthand: '100-year flood' means 1% exceedance per year | `docs/spec.md` |
 | Estimator choice | Convention | explicit -e; Gumbel defaults to MoM; AIC/BIC only for MLE fits | No estimator was recorded in the HYFRAN result | `README.md` |
 | Model selection | Convention | `select` ranks all families but never picks a winner | With several -T values, comparison is at the longest period only | `README.md` |
 | Reproducibility | Convention | explicit seed/replicates/workers; SHA-256 fingerprint; project replay | Combining --project with another analysis option is an error | `tests/test_project.py` |
-| GEV shape bound | Convention | xi bounded to (-0.9, 2.0) for numerical stability | Unbounded optimisation is unstable for short samples | `SPEC.md` |
+| GEV shape bound | Convention | xi bounded to (-0.9, 2.0) for numerical stability | Unbounded optimisation is unstable for short samples | `docs/spec.md` |
 
 ## Detail
 

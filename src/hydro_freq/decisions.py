@@ -86,7 +86,7 @@ DECISIONS: tuple[Decision, ...] = (
         status=CONVENTION,
         ours="loc and scale everywhere, including JSON and reports",
         alternative="HYFRAN labels the same quantities u and alpha",
-        evidence="CONCEPTS.md section 10",
+        evidence="docs/concepts.md section 10",
         detail="Same numbers, different names. Aliases u and alpha resolve in "
                "`hydro-freq explain`.",
     ),
@@ -133,7 +133,7 @@ DECISIONS: tuple[Decision, ...] = (
         status=DIFFERENCE,
         ours="bootstrap-calibrated; parameters refit from each simulated sample",
         alternative="HYFRAN reports asymptotic chi-square p=0.7679",
-        evidence="CONCEPTS.md section 5",
+        evidence="docs/concepts.md section 5",
         detail="Textbook tables are too optimistic after fitting to the same sample. "
                "Our p-value depends on explicit -n and -s; fast `select` shows '—' "
                "rather than an unearned number.",
@@ -152,7 +152,7 @@ DECISIONS: tuple[Decision, ...] = (
         status=CONVENTION,
         ours="q = 1 - 1/T; quantile x(q) = loc - scale * ln(-ln(q)) for Gumbel",
         alternative="Common shorthand: '100-year flood' means 1% exceedance per year",
-        evidence="SPEC.md",
+        evidence="docs/spec.md",
         detail="A return period is an average waiting time, not a schedule. Hydrological "
                "judgement still decides which periods matter.",
     ),
@@ -188,7 +188,7 @@ DECISIONS: tuple[Decision, ...] = (
         status=CONVENTION,
         ours="xi bounded to (-0.9, 2.0) for numerical stability",
         alternative="Unbounded optimisation is unstable for short samples",
-        evidence="SPEC.md",
+        evidence="docs/spec.md",
         detail="The bound is stated in reports and docs rather than applied invisibly.",
     ),
 )
@@ -294,7 +294,7 @@ def format_cheatsheet_section() -> str:
             _CHEAT_START,
             "## Decisions at a glance",
             "",
-            "Full table with evidence: `DECISIONS.md` or `hydro-freq explain decisions`.",
+            "Full table with evidence: `docs/decisions.md` or `hydro-freq explain decisions`.",
             "",
             "| Topic | Status | Hydro-Freq | HYFRAN / alternative |",
             "|---|---|---|---|",
@@ -314,16 +314,16 @@ def sync(root: object | None = None) -> list[str]:
     from pathlib import Path
 
     base = Path(root) if root is not None else Path(__file__).resolve().parents[2]
-    decisions_path = base / "DECISIONS.md"
+    decisions_path = base / "docs" / "decisions.md"
     decisions_path.write_text(format_markdown(), encoding="utf-8")
 
-    cheat_path = base / "CHEAT_SHEET.md"
+    cheat_path = base / "docs" / "cheat-sheet.md"
     text = cheat_path.read_text(encoding="utf-8")
     pattern = re.compile(
         re.escape(_CHEAT_START) + r".*?" + re.escape(_CHEAT_END), re.DOTALL
     )
     if pattern.search(text) is None:
-        raise ValueError("CHEAT_SHEET.md is missing the generated decision markers")
+        raise ValueError("docs/cheat-sheet.md is missing the generated decision markers")
     updated = pattern.sub(format_cheatsheet_section(), text)
     cheat_path.write_text(updated, encoding="utf-8")
     return [str(decisions_path), str(cheat_path)]

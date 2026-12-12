@@ -49,6 +49,7 @@ def test_check_reports_clean_docs() -> None:
 
 
 def test_sync_is_idempotent_and_preserves_surrounding_text(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
     for name in RENDERERS:
         shutil.copy(ROOT / name, tmp_path / name)
     before = {name: (tmp_path / name).read_text(encoding="utf-8") for name in RENDERERS}
@@ -68,20 +69,21 @@ def test_sync_is_idempotent_and_preserves_surrounding_text(tmp_path: Path) -> No
 
 
 def test_sync_repairs_stale_block(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir(parents=True, exist_ok=True)
     for name in RENDERERS:
         shutil.copy(ROOT / name, tmp_path / name)
-    (tmp_path / "CHEAT_SHEET.md").write_text(
+    (tmp_path / "docs" / "cheat-sheet.md").write_text(
         f"intro\n{BEGIN}\nold value 999\n{END}\noutro\n", encoding="utf-8"
     )
     sync(tmp_path)
-    text = (tmp_path / "CHEAT_SHEET.md").read_text(encoding="utf-8")
+    text = (tmp_path / "docs" / "cheat-sheet.md").read_text(encoding="utf-8")
     assert "old value 999" not in text
     assert "43.8002" in text
     assert text.startswith("intro\n") and text.endswith("outro\n")
 
 
 def test_rendered_blocks_contain_canonical_values() -> None:
-    cheat = (ROOT / "CHEAT_SHEET.md").read_text(encoding="utf-8")
+    cheat = (ROOT / "docs" / "cheat-sheet.md").read_text(encoding="utf-8")
     block = cheat.split(BEGIN, 1)[1].split(END, 1)[0]
     for value in ("43.8002", "14.5090", "133.19", "122.17", "3.3188"):
         assert value in block

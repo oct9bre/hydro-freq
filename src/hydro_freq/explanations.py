@@ -2,7 +2,7 @@
 
 This module is deliberately pure Python: it imports nothing from NumPy, Pandas,
 SciPy or Matplotlib so ``hydro-freq explain`` can answer immediately.  It is the
-quick answer; ``CONCEPTS.md``, ``TUTORIAL.md`` and the notebooks are the long
+quick answer; ``docs/concepts.md``, ``docs/tutorial.md`` and the notebooks are the long
 answer.  Each entry therefore ends with a pointer to the fuller documentation
 instead of copying it.
 """
@@ -55,7 +55,7 @@ _TERMS: tuple[Explanation, ...] = (
             "if you deliberately want to exclude one."
         ),
         aliases=("annualmaximumseries", "annualmaximum", "annualmaxima", "yearlymaxima"),
-        see_also=("CONCEPTS.md section 2", "SPEC.md"),
+        see_also=("docs/concepts.md section 2", "docs/spec.md"),
         related=("return-period", "data"),
     ),
     Explanation(
@@ -76,7 +76,7 @@ _TERMS: tuple[Explanation, ...] = (
             "t", "returnperiod", "returnperiods", "recurrenceinterval", "recurrence",
             "100year", "100yearflood", "100yearrainfall",
         ),
-        see_also=("CONCEPTS.md section 2", "TUTORIAL.md"),
+        see_also=("docs/concepts.md section 2", "docs/tutorial.md"),
         related=("q", "quantile", "cdf"),
     ),
     Explanation(
@@ -91,7 +91,7 @@ _TERMS: tuple[Explanation, ...] = (
             "exceedance = 1 - q = 1/T for a return period T."
         ),
         aliases=("nonexceedance", "nonexceedanceprobability", "probability", "probabilityofnonexceedance"),
-        see_also=("CONCEPTS.md section 2", "SPEC.md"),
+        see_also=("docs/concepts.md section 2", "docs/spec.md"),
         related=("return-period", "quantile", "cdf"),
     ),
     Explanation(
@@ -107,7 +107,7 @@ _TERMS: tuple[Explanation, ...] = (
             "Hydro-Freq never rounds intermediate values."
         ),
         aliases=("ppf", "designvalue", "xt", "percentpointfunction", "inverse-cdf"),
-        see_also=("SPEC.md", "CONCEPTS.md section 5"),
+        see_also=("docs/spec.md", "docs/concepts.md section 5"),
         related=("cdf", "return-period", "gumbel"),
     ),
     Explanation(
@@ -124,7 +124,7 @@ _TERMS: tuple[Explanation, ...] = (
             "ranks."
         ),
         aliases=("distributionfunction", "cumulativedistributionfunction", "cumulative"),
-        see_also=("SPEC.md", "CONCEPTS.md section 5"),
+        see_also=("docs/spec.md", "docs/concepts.md section 5"),
         related=("quantile", "q", "gumbel"),
     ),
     Explanation(
@@ -139,7 +139,7 @@ _TERMS: tuple[Explanation, ...] = (
             "the same quantity."
         ),
         aliases=("u", "location", "locationparameter"),
-        see_also=("CONCEPTS.md sections 2 and 10", "README.md"),
+        see_also=("docs/concepts.md sections 2 and 10", "README.md"),
         related=("scale", "xi", "gumbel"),
     ),
     Explanation(
@@ -154,7 +154,7 @@ _TERMS: tuple[Explanation, ...] = (
             "code and reports; they are the same number."
         ),
         aliases=("alpha", "spread", "scaleparameter"),
-        see_also=("CONCEPTS.md sections 2 and 10", "README.md"),
+        see_also=("docs/concepts.md sections 2 and 10", "README.md"),
         related=("loc", "xi", "gumbel"),
     ),
     Explanation(
@@ -172,7 +172,7 @@ _TERMS: tuple[Explanation, ...] = (
             "(-0.9, 2.0) for numerical stability."
         ),
         aliases=("shape", "shapeparameter", "k", "gevshape"),
-        see_also=("CONCEPTS.md sections 2 and 5", "README.md"),
+        see_also=("docs/concepts.md sections 2 and 5", "README.md"),
         related=("gev", "gumbel", "mle"),
     ),
     Explanation(
@@ -189,7 +189,7 @@ _TERMS: tuple[Explanation, ...] = (
             "screenshots, so do not expect identical numbers there."
         ),
         aliases=("ev1", "gumbelr", "extremevalue1"),
-        see_also=("CHEAT_SHEET.md", "CONCEPTS.md section 7"),
+        see_also=("docs/cheat-sheet.md", "docs/concepts.md section 7"),
         related=("gev", "xi", "mom", "mle"),
     ),
     Explanation(
@@ -206,7 +206,7 @@ _TERMS: tuple[Explanation, ...] = (
             "for MLE fits."
         ),
         aliases=("generalizedextremevalue", "generalisedextremevalue", "gevfit"),
-        see_also=("CHEAT_SHEET.md", "CONCEPTS.md sections 5 and 7"),
+        see_also=("docs/cheat-sheet.md", "docs/concepts.md sections 5 and 7"),
         related=("xi", "gumbel", "mle"),
     ),
     Explanation(
@@ -222,7 +222,7 @@ _TERMS: tuple[Explanation, ...] = (
             "these fits rather than reported with a misleading value."
         ),
         aliases=("methodofmoments", "moments", "methodofmomentsestimator"),
-        see_also=("CONCEPTS.md section 5", "TUTORIAL.md"),
+        see_also=("docs/concepts.md section 5", "docs/tutorial.md"),
         related=("mle", "pwm", "gumbel"),
     ),
     Explanation(
@@ -239,7 +239,7 @@ _TERMS: tuple[Explanation, ...] = (
             "would be meaningless."
         ),
         aliases=("maximumlikelihood", "likelihood", "maximumlikelihoodestimation"),
-        see_also=("CONCEPTS.md section 5", "SPEC.md"),
+        see_also=("docs/concepts.md section 5", "docs/spec.md"),
         related=("mom", "pwm", "aic", "bic"),
     ),
     Explanation(
@@ -255,7 +255,7 @@ _TERMS: tuple[Explanation, ...] = (
             "records.  All eight families offer a PWM estimator with -e pwm."
         ),
         aliases=("lmoments", "lmoment", "probabilityweightedmoments", "l-moment"),
-        see_also=("CONCEPTS.md sections 5 and 7", "TUTORIAL.md"),
+        see_also=("docs/concepts.md sections 5 and 7", "docs/tutorial.md"),
         related=("mom", "mle", "ams"),
     ),
     Explanation(
@@ -272,7 +272,7 @@ _TERMS: tuple[Explanation, ...] = (
             "count (-n) and seed (-s), so results are reproducible."
         ),
         aliases=("resampling", "simulation", "refits"),
-        see_also=("CONCEPTS.md sections 5 and 6", "TESTING.md"),
+        see_also=("docs/concepts.md sections 5 and 6", "docs/testing.md"),
         related=("p-value", "intervals", "seed"),
     ),
     Explanation(
@@ -290,7 +290,7 @@ _TERMS: tuple[Explanation, ...] = (
             "than printing a number it cannot justify."
         ),
         aliases=("pval", "pvalue", "significance", "goodnessoffit", "gof"),
-        see_also=("CONCEPTS.md section 5", "TUTORIAL.md"),
+        see_also=("docs/concepts.md section 5", "docs/tutorial.md"),
         related=("bootstrap", "ks", "anderson-darling", "chi-square"),
     ),
     Explanation(
@@ -309,7 +309,7 @@ _TERMS: tuple[Explanation, ...] = (
             "value."
         ),
         aliases=("chisq", "chi2", "chisquared", "chisquaretest"),
-        see_also=("CONCEPTS.md section 5", "SPEC.md"),
+        see_also=("docs/concepts.md section 5", "docs/spec.md"),
         related=("p-value", "n-bins", "ks", "anderson-darling"),
     ),
     Explanation(
@@ -325,7 +325,7 @@ _TERMS: tuple[Explanation, ...] = (
             "KS table, because the parameters came from the same sample."
         ),
         aliases=("kolmogorovsmirnov", "kolmogorov", "ksstatistic"),
-        see_also=("CONCEPTS.md section 5", "SPEC.md"),
+        see_also=("docs/concepts.md section 5", "docs/spec.md"),
         related=("p-value", "anderson-darling", "chi-square"),
     ),
     Explanation(
@@ -341,7 +341,7 @@ _TERMS: tuple[Explanation, ...] = (
             "read from a textbook table."
         ),
         aliases=("ad", "andersondarling", "adstatistic"),
-        see_also=("CONCEPTS.md section 5", "README.md"),
+        see_also=("docs/concepts.md section 5", "README.md"),
         related=("p-value", "ks", "chi-square"),
     ),
     Explanation(
@@ -358,7 +358,7 @@ _TERMS: tuple[Explanation, ...] = (
             "ranking, never as proof that a distribution is correct."
         ),
         aliases=("akaike", "akaikeinformationcriterion", "daic"),
-        see_also=("CHEAT_SHEET.md", "CONCEPTS.md section 8"),
+        see_also=("docs/cheat-sheet.md", "docs/concepts.md section 8"),
         related=("bic", "mle", "select"),
     ),
     Explanation(
@@ -373,7 +373,7 @@ _TERMS: tuple[Explanation, ...] = (
             "Use it as a relative ranking, not as an absolute pass/fail test."
         ),
         aliases=("bayesianinformationcriterion", "dbic"),
-        see_also=("CONCEPTS.md section 8", "README.md"),
+        see_also=("docs/concepts.md section 8", "README.md"),
         related=("aic", "mle", "select"),
     ),
     Explanation(
@@ -392,7 +392,7 @@ _TERMS: tuple[Explanation, ...] = (
         aliases=(
             "plottingpositions", "weibull", "hazen", "cunnane", "gringorten", "empiricalposition",
         ),
-        see_also=("README.md", "CONCEPTS.md sections 2 and 10"),
+        see_also=("README.md", "docs/concepts.md sections 2 and 10"),
         related=("q", "cdf", "ams"),
     ),
     Explanation(
@@ -412,7 +412,7 @@ _TERMS: tuple[Explanation, ...] = (
             "confidenceinterval", "confidenceintervals", "ci", "bootstrapinterval",
             "percentileinterval", "confidence-level", "confidencelevel",
         ),
-        see_also=("CONCEPTS.md section 5", "README.md"),
+        see_also=("docs/concepts.md section 5", "README.md"),
         related=("bootstrap", "quantile", "seed"),
     ),
     Explanation(
@@ -428,7 +428,7 @@ _TERMS: tuple[Explanation, ...] = (
             "when you deliberately want a different simulation."
         ),
         aliases=("randomseed", "randomstate", "random-seed", "seedvalue"),
-        see_also=("CONCEPTS.md section 9", "README.md"),
+        see_also=("docs/concepts.md section 9", "README.md"),
         related=("bootstrap", "fingerprint", "workers"),
     ),
     Explanation(
@@ -445,7 +445,7 @@ _TERMS: tuple[Explanation, ...] = (
             "k - 1 - number of parameters."
         ),
         aliases=("bins", "numberofbins", "bin count", "binning"),
-        see_also=("CONCEPTS.md section 5", "README.md"),
+        see_also=("docs/concepts.md section 5", "README.md"),
         related=("chi-square", "bootstrap"),
     ),
     Explanation(
@@ -461,7 +461,7 @@ _TERMS: tuple[Explanation, ...] = (
             "least one setting or value changed."
         ),
         aliases=("sha256", "hash", "fingerprints"),
-        see_also=("CONCEPTS.md section 9", "README.md"),
+        see_also=("docs/concepts.md section 9", "README.md"),
         related=("project", "seed", "workers"),
     ),
     Explanation(
@@ -477,7 +477,7 @@ _TERMS: tuple[Explanation, ...] = (
             "then use -w to speed that step up."
         ),
         aliases=("w", "processes", "parallelism", "nworkers", "cpuworkers"),
-        see_also=("README.md", "CONCEPTS.md section 8"),
+        see_also=("README.md", "docs/concepts.md section 8"),
         related=("bootstrap", "select", "seed"),
     ),
     Explanation(
@@ -495,7 +495,7 @@ _TERMS: tuple[Explanation, ...] = (
             "see every period side by side."
         ),
         aliases=("modelselection", "selection", "selectcommand"),
-        see_also=("README.md", "CONCEPTS.md section 8"),
+        see_also=("README.md", "docs/concepts.md section 8"),
         related=("aic", "bic", "workers", "p-value"),
     ),
     Explanation(
@@ -512,7 +512,7 @@ _TERMS: tuple[Explanation, ...] = (
             "The fingerprint tells you whether two projects are identical."
         ),
         aliases=("projects", "replay", "saveproject", "analysisconfig"),
-        see_also=("CONCEPTS.md section 9", "README.md"),
+        see_also=("docs/concepts.md section 9", "README.md"),
         related=("fingerprint", "seed", "select"),
     ),
     Explanation(
@@ -530,7 +530,7 @@ _TERMS: tuple[Explanation, ...] = (
             "conventions."
         ),
         aliases=("hyfranreference", "reference", "hyfrancomparison"),
-        see_also=("DECISIONS.md", "CHEAT_SHEET.md", "TUTORIAL.md"),
+        see_also=("docs/decisions.md", "docs/cheat-sheet.md", "docs/tutorial.md"),
         related=("gev", "gumbel", "xi", "chi-square", "decisions"),
     ),
     Explanation(
@@ -543,11 +543,11 @@ _TERMS: tuple[Explanation, ...] = (
             "evidence but are not redistributed; convenience hardcoded files were "
             "not used.\n\n"
             "This command prints the whole table. 'explain hyfran' prints only the "
-            "rows about HYFRAN. DECISIONS.md and the generated section of "
-            "CHEAT_SHEET.md come from the same source, so they cannot drift."
+            "rows about HYFRAN. docs/decisions.md and the generated section of "
+            "docs/cheat-sheet.md come from the same source, so they cannot drift."
         ),
         aliases=("conventions", "verified", "decisiontable", "matched"),
-        see_also=("DECISIONS.md", "CHEAT_SHEET.md"),
+        see_also=("docs/decisions.md", "docs/cheat-sheet.md"),
         related=("hyfran", "chi-square", "p-value", "gumbel"),
     ),
 )

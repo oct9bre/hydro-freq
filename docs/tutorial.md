@@ -2,9 +2,9 @@
 
 A hands-on walkthrough from a raw CSV to a complete, reproducible flood-frequency
 analysis. Every command and code snippet below was executed; the outputs shown are
-real. For the *why* behind the numbers, read [`CONCEPTS.md`](CONCEPTS.md) afterwards.
+real. For the *why* behind the numbers, read [`concepts.md`](concepts.md) afterwards.
 
-**Prefer interactive lessons?** Use the [notebook tutorial](notebooks/README.md):
+**Prefer interactive lessons?** Use the [notebook tutorial](../notebooks/README.md):
 start with `notebooks/00_quickstart.ipynb`, then follow the numbered series through
 every distribution, estimator, diagnostic and CLI command. The notebooks have
 saved outputs, so they can also be read without running any code.
@@ -456,13 +456,13 @@ print(result.fingerprint)
 
 ## 13. Next steps
 
-- [`notebooks/README.md`](notebooks/README.md) — the interactive beginner-to-advanced series.
-- [`CHEAT_SHEET.md`](CHEAT_SHEET.md) — one-page printable summary for presentations.
-- [`NERD_TUTORIAL.md`](NERD_TUTORIAL.md), [`presentation.md`](presentation.md) and
+- [`../notebooks/README.md`](../notebooks/README.md) — the interactive beginner-to-advanced series.
+- [`cheat-sheet.md`](cheat-sheet.md) — one-page printable summary for presentations.
+- [`nerd-tutorial.md`](nerd-tutorial.md), [`presentation.md`](presentation.md) and
   [`demo.cast`](demo.cast) — CLI-first tutorial, terminal slide deck and recording.
-- [`CONCEPTS.md`](CONCEPTS.md) — explains the ideas behind every step here.
-- [`README.md`](README.md) — full API and CLI reference, conventions and limitations.
-- [`SPEC.md`](SPEC.md) / [`TESTING.md`](TESTING.md) — exact rules and verification protocol.
+- [`concepts.md`](concepts.md) — explains the ideas behind every step here.
+- [`../README.md`](../README.md) — full API and CLI reference, conventions and limitations.
+- [`spec.md`](spec.md) / [`testing.md`](testing.md) — exact rules and verification protocol.
 - `examples/hyfran_reference.json` and `python3 -m hydro_freq.compare` — the recorded HYFRAN comparison.
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
@@ -470,5 +470,5 @@ print(result.fingerprint)
 Run `python3 -m pytest` at any time: 562 automated tests
 cover every module used above, including execution of all twelve tutorial
 notebooks. Verified reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
-Provenance and deliberate differences: `DECISIONS.md`.
+Provenance and deliberate differences: `docs/decisions.md`.
 <!-- END GENERATED FACTS -->

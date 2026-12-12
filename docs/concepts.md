@@ -2,9 +2,9 @@
 
 You do not need to read every file to understand this project. This guide explains
 what the code is *for*, what each piece does, and how the pieces connect. The
-exact rules and conventions are in `SPEC.md`; this is the friendly version.
+exact rules and conventions are in `spec.md`; this is the friendly version.
 For a step-by-step interactive version, start with the
-[notebook tutorial](notebooks/README.md) — `00_quickstart.ipynb` assumes no
+[notebook tutorial](../notebooks/README.md) — `00_quickstart.ipynb` assumes no
 background at all.
 
 ## 1. The big picture
@@ -341,7 +341,7 @@ reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 
 <!-- END GENERATED FACTS -->
 
 For the exact record of what was verified against the HYFRAN screenshots, what
-is a deliberate difference and what is merely a convention, see `DECISIONS.md`
+is a deliberate difference and what is merely a convention, see `decisions.md`
 (or `hydro-freq explain decisions`). It is generated from `decisions.py` and is
 the single source of truth for those claims.
 
@@ -353,4 +353,4 @@ as files/axes via `plots.py`, but there is no interactive graphical application.
 stability. Bootstrap intervals are percentile intervals, not verified HYFRAN
 intervals.
 
-For precise rules, see `SPEC.md`; for verification protocols, see `TESTING.md`.
+For precise rules, see `spec.md`; for verification protocols, see `testing.md`.

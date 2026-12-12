@@ -9,7 +9,7 @@ Compare `cdf`, `sf`, and `ppf` with `scipy.stats.gumbel_r`. Check `cdf(ppf(q)) ~
 ## Estimator tests
 - MoM: independently verify mean, sample standard deviation (`ddof=1`), scale, and location.
 - MLE: compare `loc` and `scale` with `scipy.stats.gumbel_r.fit`; check optimizer success.
-- PWM: independently verify sorted order statistics, b0, b1, scale, and location using `SPEC.md`.
+- PWM: independently verify sorted order statistics, b0, b1, scale, and location using `spec.md`.
 
 ## Return-period tests
 For T = [2, 5, 10, 20, 50, 100], verify q = 1 - 1/T, quantiles against Gumbel PPF, and monotonicity.

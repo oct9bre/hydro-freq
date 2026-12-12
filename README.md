@@ -16,7 +16,7 @@ Production calculations live in importable modules under `src/hydro_freq/`.
 Released under the [MIT license](LICENSE); see [NOTICE.md](NOTICE.md) for how
 the HYFRAN reference material and the sample data are handled.
 
-**What was actually verified?** `DECISIONS.md` is the canonical table of
+**What was actually verified?** `docs/decisions.md` is the canonical table of
 conventions, HYFRAN matches and deliberate differences. It and the cheat-sheet
 section are generated from `src/hydro_freq/decisions.py`; ask the CLI with
 `hydro-freq explain decisions` (or `explain hyfran` for the HYFRAN rows only).
@@ -29,8 +29,10 @@ never rewritten.
 **New here? Start with the [notebook tutorial](notebooks/README.md)** —
 `00_quickstart.ipynb` gets you to a 100-year flood estimate in five minutes, and
 the series goes on to cover every use case. Prefer text? Try
-[`TUTORIAL.md`](TUTORIAL.md) for a hands-on walkthrough, or
-[`CONCEPTS.md`](CONCEPTS.md) for the plain-language theory.
+[`docs/tutorial.md`](docs/tutorial.md) for a hands-on walkthrough, or
+[`docs/concepts.md`](docs/concepts.md) for the plain-language theory.
+All guides are indexed in [`docs/README.md`](docs/README.md). To help develop
+the project, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Instant explanations
 
@@ -47,7 +49,7 @@ hydro-freq explain --list                 # all 30 terms and aliases
 `explain` is pure Python and loads no NumPy, Pandas, SciPy or Matplotlib, so it
 answers in about 0.08 s (other commands still pay the normal import cost).
 Unknown terms get a suggestion, never an automatic correction. It is the short
-answer; `CONCEPTS.md` and the notebooks remain the long answer.
+answer; `docs/concepts.md` and the notebooks remain the long answer.
 
 ## Installation / running
 
@@ -133,7 +135,7 @@ Available modules:
 | `report.py` | Report assembly and JSON-safe output; no statistical formulas |
 | `cli.py` | CSV input, estimator and return-period selection, text/JSON output |
 | `explanations.py` | Short plain-language term explanations for `hydro-freq explain` (pure stdlib) |
-| `decisions.py` | Canonical conventions/verification table; generates `DECISIONS.md` and the cheat-sheet section |
+| `decisions.py` | Canonical conventions/verification table; generates `docs/decisions.md` and the cheat-sheet section |
 | `canonical.py` | Shared verified numbers; regenerates marked facts blocks in the docs with `--sync` |
 
 ### Reproducible projects (Python)
@@ -476,7 +478,7 @@ verification references: their quantiles were hardcoded approximations (the
 Gumbel table was labelled "approximate values"), and they are not redistributed.
 Gumbel v1
 cannot reproduce the GEV table at all: its `ξ = 0` tail is much lighter (177 mm
-vs 319 mm at T = 1000). Compare in the order given in `TESTING.md`: active
+vs 319 mm at T = 1000). Compare in the order given in `docs/testing.md`: active
 sample size, mean/std, parameters, quantiles, then uncertainty. HYFRAN's
 confidence intervals must not be assumed to equal our bootstrap percentile
 intervals; its confidence level and method were not supplied.

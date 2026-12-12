@@ -81,7 +81,7 @@ def tutorial_block() -> str:
             f"Run `python3 -m pytest` at any time: {FACTS.test_count} automated tests",
             "cover every module used above, including execution of all twelve tutorial",
             "notebooks. Verified reference values: " + _summary(),
-            "Provenance and deliberate differences: `DECISIONS.md`.",
+            "Provenance and deliberate differences: `docs/decisions.md`.",
         ]
     )
 
@@ -103,7 +103,7 @@ def nerd_block() -> str:
             f"| χ² | `{f.chi2}`, {f.chi2_bins} bins, `df={f.chi2_df}` — HYFRAN `{f.chi2_hyfran}` |",
             f"| AIC / BIC | `{f.aic} / {f.bic}` (GEV MLE) |",
             "",
-            "Full provenance: `DECISIONS.md` or `hydro-freq explain decisions`.",
+            "Full provenance: `docs/decisions.md` or `hydro-freq explain decisions`.",
         ]
     )
 
@@ -144,10 +144,10 @@ def concepts_block() -> str:
 
 
 RENDERERS = {
-    "TUTORIAL.md": tutorial_block,
-    "NERD_TUTORIAL.md": nerd_block,
-    "CHEAT_SHEET.md": cheatsheet_block,
-    "CONCEPTS.md": concepts_block,
+    "docs/tutorial.md": tutorial_block,
+    "docs/nerd-tutorial.md": nerd_block,
+    "docs/cheat-sheet.md": cheatsheet_block,
+    "docs/concepts.md": concepts_block,
 }
 
 
