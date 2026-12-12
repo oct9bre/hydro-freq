@@ -54,7 +54,7 @@ The CLI follows Unix conventions: stdout is data, stderr is diagnostics, exit co
 
 ## Where to go deeper
 
-- [`../TUTORIAL.md`](../TUTORIAL.md) — the same workflow as a linear text walkthrough.
-- [`../CONCEPTS.md`](../CONCEPTS.md) — plain-language theory.
+- [`../docs/tutorial.md`](../docs/tutorial.md) — the same workflow as a linear text walkthrough.
+- [`../docs/concepts.md`](../docs/concepts.md) — plain-language theory.
 - [`../README.md`](../README.md) — full API and CLI reference, conventions and limitations.
-- [`../SPEC.md`](../SPEC.md) / [`../TESTING.md`](../TESTING.md) — exact rules and verification protocol.
+- [`../docs/spec.md`](../docs/spec.md) / [`../docs/testing.md`](../docs/testing.md) — exact rules and verification protocol.
