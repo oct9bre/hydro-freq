@@ -9,6 +9,7 @@ Start with the [repository README](../README.md) for installation and the CLI.
 | [nerd-tutorial.md](nerd-tutorial.md) | Which command do I type? |
 | [cheat-sheet.md](cheat-sheet.md) | What are the numbers and gotchas on one page? |
 | [decisions.md](decisions.md) | What was verified, what differs, what is convention? |
+| [conventions.md](conventions.md) | Formulas and estimator details for all eight families |
 | [spec.md](spec.md) | Exact rules and conventions |
 | [testing.md](testing.md) | Verification protocol and cross-checks |
 | [presentation.md](presentation.md) | Terminal slide deck |
