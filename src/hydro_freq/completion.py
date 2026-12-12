@@ -566,13 +566,19 @@ def render(shell: str) -> str:
     raise ValueError(f"unsupported shell {shell!r}; choose from {', '.join(SHELLS)}")
 
 
-def _has_compinit(rc: Path) -> bool:
-    """Return whether a startup file already initialises compsys."""
+def _has_completion_framework(rc: Path) -> bool:
+    """Return whether a startup file already initialises compsys.
+
+    Oh My Zsh and similar frameworks source their own ``compinit`` from a
+    separate file, so check for their source line as well as an explicit call.
+    """
     if not rc.exists():
         return False
     for line in rc.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
-        if stripped and not stripped.startswith("#") and "compinit" in stripped:
+        if not stripped or stripped.startswith("#"):
+            continue
+        if "compinit" in stripped or "oh-my-zsh.sh" in stripped:
             return True
     return False
 
@@ -603,7 +609,7 @@ def install(shell: str, home: Path | None = None) -> list[str]:
 
     rc = base / (".bashrc" if shell == "bash" else ".zshrc")
     line = f'source "$HOME/.config/hydro-freq/completion.{shell}"'
-    if shell == "zsh" and not _has_compinit(rc):
+    if shell == "zsh" and not _has_completion_framework(rc):
         line = "autoload -Uz compinit && compinit -u && " + line
     content = rc.read_text(encoding="utf-8") if rc.exists() else ""
     marker = f'source "$HOME/.config/hydro-freq/completion.{shell}"'

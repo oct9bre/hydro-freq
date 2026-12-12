@@ -239,6 +239,17 @@ def test_install_adds_one_clean_line(tmp_path: Path, shell: str) -> None:
     assert any("wrote" in action for action in actions)
 
 
+def test_install_zsh_does_not_duplicate_oh_my_zsh_compinit(tmp_path: Path) -> None:
+    from hydro_freq.completion import install
+
+    rc = tmp_path / ".zshrc"
+    rc.write_text("source $ZSH/oh-my-zsh.sh\n", encoding="utf-8")
+    install("zsh", home=tmp_path)
+    lines = rc.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 2
+    assert lines[1] == 'source "$HOME/.config/hydro-freq/completion.zsh"'
+
+
 def test_install_fish_needs_no_startup_edit(tmp_path: Path) -> None:
     from hydro_freq.completion import install
 
