@@ -273,8 +273,29 @@ hydro-freq explain --list -j               # machine-readable term index
 
 ```bash
 hydro-freq --version
-hydro-freq --print-completion bash >> ~/.bash_completion
 echo 'flow;12;15;18' | tr ';' '\n' | hydro-freq analyze - -c flow -j
+```
+
+### Tab completion
+
+`hydro-freq --print-completion SHELL` prints a native script for `bash`, `zsh`
+or `fish`. Completion covers every command, `project run|show`, and the values
+of options such as `-d`, `-e`, `-f`, `--plot-kind` and `explain`. Restart the
+shell after installing.
+
+```bash
+# bash
+hydro-freq --print-completion bash >> ~/.bash_completion
+
+# zsh — put the file on your fpath before compinit in ~/.zshrc
+mkdir -p ~/.zsh/completions
+hydro-freq --print-completion zsh > ~/.zsh/completions/_hydro-freq
+# ~/.zshrc:  fpath=(~/.zsh/completions $fpath)
+# ~/.zshrc:  autoload -Uz compinit && compinit
+
+# fish — completions in this directory load automatically
+mkdir -p ~/.config/fish/completions
+hydro-freq --print-completion fish > ~/.config/fish/completions/hydro-freq.fish
 ```
 
 Conventions:

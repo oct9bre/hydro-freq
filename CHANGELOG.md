@@ -3,6 +3,15 @@
 All notable changes to Hydro-Freq are documented here. The format follows
 Keep a Changelog; versions use semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Shell completion is generated from one declarative spec shared by bash, zsh
+  and fish. It covers every command, `project run|show`, per-command options,
+  their value choices (families, estimators, formats, plot kinds, `explain`
+  terms) and file paths. Installation instructions are in the README.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

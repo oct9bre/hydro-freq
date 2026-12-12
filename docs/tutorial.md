@@ -40,7 +40,10 @@ ones: `-c` value column, `-d` distribution, `-e` estimator, `-T` return periods,
 `-n` replicates, `-s` seed, `-j` JSON, `-o` output file, `-q` quiet. Optional
 subcommands like `hydro-freq analyze|compare|hyfran|project|plot` are available;
 the command form used in this tutorial remains valid as an alias for `analyze`.
-`hydro-freq --print-completion bash` prints a completion script.
+`hydro-freq --print-completion bash|zsh|fish` prints a native completion script
+for your shell; the [README](../README.md#tab-completion) shows where to install
+it. Completion covers all commands, `project run|show`, option values and the
+`explain` terms.
 
 ## 2. Make a sample dataset
 
@@ -467,7 +470,7 @@ print(result.fingerprint)
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
 <!-- BEGIN GENERATED FACTS -->
-Run `python3 -m pytest` at any time: 562 automated tests
+Run `python3 -m pytest` at any time: 591 automated tests
 cover every module used above, including execution of all twelve tutorial
 notebooks. Verified reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 Provenance and deliberate differences: `docs/decisions.md`.

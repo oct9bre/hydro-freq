@@ -430,43 +430,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def completion_script(shell: str) -> str:
-    """Generate a small completion script from the parser's choices."""
-    _load_engine()
-    subs = " ".join(SUBCOMMANDS)
-    families = " ".join(distributions.available_families())
-    estimators = " ".join(sorted(ESTIMATORS))
-    terms = " ".join(entry.term for entry in all_terms())
-    if shell == "bash":
-        return (
-            "_hydro_freq() {\n"
-            "  local cur=${COMP_WORDS[COMP_CWORD]}\n"
-            f"  local subs='{subs}' fam='{families}' est='{estimators}' terms='{terms}'\n"
-            "  case $COMP_CWORD in\n"
-            "    1) COMPREPLY=($(compgen -W \"$subs --help --version --color --print-completion\" -- \"$cur\")) ;;\n"
-            "    2) if [[ ${COMP_WORDS[1]} == explain ]]; then\n"
-            "         COMPREPLY=($(compgen -W \"$terms --list --json\" -- \"$cur\"))\n"
-            "       else\n"
-            "         COMPREPLY=($(compgen -W \"$fam $est --value-column --return-periods --bootstrap --seed --n-bins --project --save-project --output --json --format --plot --plot-kind\" -- \"$cur\"))\n"
-            "       fi ;;\n"
-            "    *) COMPREPLY=($(compgen -W \"$fam $est --value-column --return-periods --bootstrap --seed --n-bins --project --save-project --output --json --format --plot --plot-kind\" -- \"$cur\")) ;;\n"
-            "  esac\n"
-            "}\ncomplete -F _hydro_freq hydro-freq\n"
-        )
-    if shell == "zsh":
-        return (
-            "#compdef hydro-freq\n"
-            f"_arguments '1:command:({subs})' "
-            f"'2:term:({terms})' "
-            f"'*:option:(--value-column --return-periods --bootstrap --seed --n-bins --project "
-            "--save-project --output --json --format --plot --plot-kind --list)'\n"
-        )
-    return (
-        "complete -c hydro-freq -f\n"
-        f"complete -c hydro-freq -n '__fish_use_subcommand' -a '{subs}'\n"
-        f"complete -c hydro-freq -n '__fish_seen_subcommand_from analyze compare plot' -a '{families}'\n"
-        f"complete -c hydro-freq -n '__fish_seen_subcommand_from analyze compare hyfran' -a '{estimators}'\n"
-        f"complete -c hydro-freq -n '__fish_seen_subcommand_from explain' -a '{terms} --list --json'\n"
-    )
+    """Generate a native completion script for ``bash``, ``zsh`` or ``fish``.
+
+    The scripts are rendered from :mod:`hydro_freq.completion`, whose tree is
+    built from the same choice lists the parsers use.  Generating a script is
+    a one-off installation step, so the lazy engine load there is not on a hot
+    path.
+    """
+    from hydro_freq.completion import render
+
+    return render(shell)
 
 
 def _extract_globals(raw: list[str]) -> tuple[list[str], str, str | None]:

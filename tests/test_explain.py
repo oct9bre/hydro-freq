@@ -140,7 +140,8 @@ def test_completion_offers_explain_terms() -> None:
         script = completion_script(shell)
         assert "explain" in script
         assert "return-period" in script
-        assert "--list" in script
+        # fish spells long options with -l, the others carry the literal flag.
+        assert ("-l 'list'" if shell == "fish" else "--list") in script
 
 
 def test_explain_does_not_import_the_numerical_engine() -> None:
