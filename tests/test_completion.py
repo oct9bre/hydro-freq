@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from hydro_freq.cli import build_parser, completion_script
+from hydro_freq.cli import build_parser, completion_script, main
 from hydro_freq.completion import (
     Command,
     Context,
@@ -128,6 +128,7 @@ def test_scripts_complete_option_values() -> None:
     assert '"project:run")' in bash
     assert "project run" not in bash  # the dispatcher uses cmd:sub, not prose
     assert "compdef _hydro_freq hydro-freq" in zsh
+    assert 'if (( $+words && $+CURRENT )); then _hydro_freq "$@"; fi' in zsh
     assert "complete -c hydro-freq -f" in fish
     assert "__fish_seen_subcommand_from run" in fish
 
@@ -180,6 +181,86 @@ def test_zsh_script_dispatches_to_command_values(tmp_path: Path) -> None:
     )
     result = subprocess.run([zsh, "-c", code], capture_output=True, text=True, check=True)
     assert "return-period" in result.stdout
+
+
+def test_zsh_script_runs_when_autoloaded(tmp_path: Path) -> None:
+    zsh = shutil.which("zsh")
+    if zsh is None:
+        pytest.skip("zsh is not installed")
+    script = tmp_path / "_hydro-freq"
+    script.write_text(render("zsh"), encoding="utf-8")
+    code = (
+        f"fpath=({str(tmp_path)!r} $fpath)\n"
+        "autoload -Uz _hydro-freq\n"
+        "compdef() { :; }\n"
+        '_values() { print -r -- $*; }\n'
+        '_describe() { print -r -- $*; }\n'
+        '_files() { print -r -- files; }\n'
+        'words=(hydro-freq ""); CURRENT=2\n_hydro-freq\n'
+    )
+    result = subprocess.run([zsh, "-c", code], capture_output=True, text=True, check=True)
+    assert "command" in result.stdout
+
+
+def test_zsh_script_is_inert_when_sourced(tmp_path: Path) -> None:
+    zsh = shutil.which("zsh")
+    if zsh is None:
+        pytest.skip("zsh is not installed")
+    script = tmp_path / "completion.zsh"
+    script.write_text(render("zsh"), encoding="utf-8")
+    code = (
+        "compdef() { :; }\n"
+        '_values() { print -r -- "values called"; }\n'
+        '_describe() { print -r -- "describe called"; }\n'
+        f"source {str(script)!r}\n"
+    )
+    result = subprocess.run([zsh, "-c", code], capture_output=True, text=True, check=True)
+    assert "called" not in result.stdout
+
+
+@pytest.mark.parametrize("shell", ("bash", "zsh"))
+def test_install_adds_one_clean_line(tmp_path: Path, shell: str) -> None:
+    from hydro_freq.completion import install
+
+    rc = tmp_path / (".bashrc" if shell == "bash" else ".zshrc")
+    rc.write_text("export PATH=foo\n", encoding="utf-8")
+    actions = install(shell, home=tmp_path)
+    target = tmp_path / ".config" / "hydro-freq" / f"completion.{shell}"
+    assert target.read_text(encoding="utf-8") == render(shell)
+    lines = rc.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "export PATH=foo"
+    assert len(lines) == 2, lines
+    assert lines[1].endswith(f'source "$HOME/.config/hydro-freq/completion.{shell}"')
+    if shell == "zsh":
+        assert lines[1].startswith("autoload -Uz compinit")
+    before = rc.read_text(encoding="utf-8")
+    assert install(shell, home=tmp_path)[-1].endswith("already configured")
+    assert rc.read_text(encoding="utf-8") == before
+    assert any("wrote" in action for action in actions)
+
+
+def test_install_fish_needs_no_startup_edit(tmp_path: Path) -> None:
+    from hydro_freq.completion import install
+
+    install("fish", home=tmp_path)
+    target = tmp_path / ".config" / "fish" / "completions" / "hydro-freq.fish"
+    assert target.read_text(encoding="utf-8") == render("fish")
+    assert not (tmp_path / ".zshrc").exists()
+    assert not (tmp_path / ".bashrc").exists()
+
+
+def test_install_rejects_unknown_shell(tmp_path: Path) -> None:
+    from hydro_freq.completion import install
+
+    with pytest.raises(ValueError, match="unsupported shell"):
+        install("powershell", home=tmp_path)
+
+
+def test_cli_install_flag_uses_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    assert main(["--install-completion", "fish"]) == 0
+    target = tmp_path / ".config" / "fish" / "completions" / "hydro-freq.fish"
+    assert target.exists()
 
 
 def test_unknown_shell_is_rejected() -> None:

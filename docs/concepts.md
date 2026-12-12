@@ -335,7 +335,7 @@ with other analysis options is an error, so settings cannot be silently changed.
 | shared layering | `tests/test_layering.py` |
 
 <!-- BEGIN GENERATED FACTS -->
-The full suite is `python3 -m pytest` (591 tests at the
+The full suite is `python3 -m pytest` (599 tests at the
 time of writing, including the twelve tutorial notebooks). Verified
 reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 <!-- END GENERATED FACTS -->

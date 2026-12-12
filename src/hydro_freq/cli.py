@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 from typing import Any, NoReturn, Sequence
 
+from hydro_freq.completion import SHELLS
+
 # Thousands of small optimisations run faster with one BLAS thread per process:
 # multi-threaded BLAS burns extra cores without a meaningful speed gain here,
 # and would oversubscribe the CPU when -w starts several workers.
@@ -337,8 +339,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument(
-        "--print-completion", choices=("bash", "zsh", "fish"),
+        "--print-completion", choices=SHELLS,
         help="Print a shell completion script and exit",
+    )
+    parser.add_argument(
+        "--install-completion", choices=SHELLS,
+        help="Install shell completion and exit",
     )
     parser.add_argument(
         "--color", choices=COLOR_CHOICES, default="auto",
@@ -442,11 +448,14 @@ def completion_script(shell: str) -> str:
     return render(shell)
 
 
-def _extract_globals(raw: list[str]) -> tuple[list[str], str, str | None]:
-    """Remove global flags from argv and return (rest, color, completion)."""
+def _extract_globals(
+    raw: list[str],
+) -> tuple[list[str], str, str | None, str | None]:
+    """Remove global flags from argv and return (rest, color, print, install)."""
     rest: list[str] = []
     color = "auto"
     completion = None
+    install = None
     index = 0
     while index < len(raw):
         token = raw[index]
@@ -464,6 +473,13 @@ def _extract_globals(raw: list[str]) -> tuple[list[str], str, str | None]:
             if index >= len(raw):
                 _fail_usage("--print-completion requires a value")
             completion = raw[index]
+        elif token.startswith("--install-completion="):
+            install = token.split("=", 1)[1]
+        elif token == "--install-completion":
+            index += 1
+            if index >= len(raw):
+                _fail_usage("--install-completion requires a value")
+            install = raw[index]
         elif token == "--version":
             print(VERSION)
             raise SystemExit(0)
@@ -474,11 +490,15 @@ def _extract_globals(raw: list[str]) -> tuple[list[str], str, str | None]:
         _fail_usage(
             f"invalid --color '{color}' (choose from {', '.join(COLOR_CHOICES)})"
         )
-    if completion is not None and completion not in ("bash", "zsh", "fish"):
-        _fail_usage(
-            f"invalid --print-completion '{completion}' (choose from bash, zsh, fish)"
-        )
-    return rest, color, completion
+    for name, value in (
+        ("--print-completion", completion),
+        ("--install-completion", install),
+    ):
+        if value is not None and value not in SHELLS:
+            _fail_usage(
+                f"invalid {name} '{value}' (choose from {', '.join(SHELLS)})"
+            )
+    return rest, color, completion, install
 
 
 def _resolve_command(rest: list[str]) -> tuple[str, list[str]]:
@@ -760,7 +780,9 @@ def _fast_explain_args(raw: list[str]) -> list[str] | None:
             index += 2
         elif token.startswith("--color="):
             index += 1
-        elif token == "--print-completion" or token.startswith("--print-completion="):
+        elif token in ("--print-completion", "--install-completion") or token.startswith(
+            ("--print-completion=", "--install-completion=")
+        ):
             return None
         else:
             break
@@ -777,9 +799,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _explain_main(explain_args)
     parser = build_parser()
     try:
-        rest, color, completion = _extract_globals(raw)
+        rest, color, completion, install = _extract_globals(raw)
         if completion:
             print(completion_script(completion))
+            return 0
+        if install:
+            from hydro_freq.completion import install as install_completion
+
+            for line in install_completion(install):
+                print(line)
             return 0
         command, tokens = _resolve_command(rest)
         if not command:

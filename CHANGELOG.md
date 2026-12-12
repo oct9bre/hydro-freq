@@ -10,7 +10,8 @@ Keep a Changelog; versions use semantic versioning.
 - Shell completion is generated from one declarative spec shared by bash, zsh
   and fish. It covers every command, `project run|show`, per-command options,
   their value choices (families, estimators, formats, plot kinds, `explain`
-  terms) and file paths. Installation instructions are in the README.
+  terms) and file paths. `--install-completion SHELL` installs it with one line
+  in the shell startup file; `--print-completion SHELL` prints the script.
 
 ## [0.1.0] - 2026-12-11
 

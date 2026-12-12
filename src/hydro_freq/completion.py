@@ -13,7 +13,11 @@ which makes the scripts safe to compare in tests.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterator
+
+SHELLS = ("bash", "zsh", "fish")
+"""Shells with a generated completion script."""
 
 KINDS = ("flag", "choice", "text", "path", "number")
 """How a token is completed: nothing, finite values, free text, a path, a number."""
@@ -166,7 +170,7 @@ def build_completion_spec() -> Command:
     formats = tuple(FORMAT_CHOICES)
     hyfran_formats = ("text", "json")
     colors = tuple(COLOR_CHOICES)
-    shells = ("bash", "zsh", "fish")
+    shells = SHELLS
     kinds = tuple(PLOT_KINDS)
 
     help_option = flag("-h/--help", HELP)
@@ -313,6 +317,7 @@ def build_completion_spec() -> Command:
         options=(
             flag("--version", "Show the version and exit"),
             choice("--print-completion", "Print a shell completion script", shells),
+            choice("--install-completion", "Install shell completion and exit", shells),
             choice("--color", "Colour text output", colors),
             help_option,
         ),
@@ -485,6 +490,10 @@ def zsh_script(spec: Command) -> str:
         "  (( pathpos )) && _files\n"
         "}\n"
         "compdef _hydro_freq hydro-freq\n"
+        # A file on fpath is autoloaded: zsh runs its body but does not call
+        # the function it defines.  Sourcing the same file from a startup file
+        # must not trigger completion, hence the guard.
+        'if (( $+words && $+CURRENT )); then _hydro_freq "$@"; fi\n'
     )
 
 
@@ -554,4 +563,55 @@ def render(shell: str) -> str:
         return zsh_script(spec)
     if shell == "fish":
         return fish_script(spec)
-    raise ValueError(f"unsupported shell {shell!r}; choose from bash, zsh, fish")
+    raise ValueError(f"unsupported shell {shell!r}; choose from {', '.join(SHELLS)}")
+
+
+def _has_compinit(rc: Path) -> bool:
+    """Return whether a startup file already initialises compsys."""
+    if not rc.exists():
+        return False
+    for line in rc.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "compinit" in stripped:
+            return True
+    return False
+
+
+def install(shell: str, home: Path | None = None) -> list[str]:
+    """Write a completion script and wire it into the shell's startup file.
+
+    Startup files get exactly one additional line each, and only if that line
+    is not already present.  Calling this twice is a no-op the second time.
+    ``home`` exists so tests can use a throwaway directory instead of the real
+    home directory.  The returned strings describe every change made.
+    """
+    if shell not in SHELLS:
+        raise ValueError(f"unsupported shell {shell!r}; choose from {', '.join(SHELLS)}")
+    base = Path.home() if home is None else Path(home)
+    actions: list[str] = []
+
+    if shell == "fish":
+        target = base / ".config" / "fish" / "completions" / "hydro-freq.fish"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(render("fish"), encoding="utf-8")
+        return [f"wrote {target}"]
+
+    target = base / ".config" / "hydro-freq" / f"completion.{shell}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(render(shell), encoding="utf-8")
+    actions.append(f"wrote {target}")
+
+    rc = base / (".bashrc" if shell == "bash" else ".zshrc")
+    line = f'source "$HOME/.config/hydro-freq/completion.{shell}"'
+    if shell == "zsh" and not _has_compinit(rc):
+        line = "autoload -Uz compinit && compinit -u && " + line
+    content = rc.read_text(encoding="utf-8") if rc.exists() else ""
+    marker = f'source "$HOME/.config/hydro-freq/completion.{shell}"'
+    if any(marker in existing for existing in content.splitlines()):
+        actions.append(f"{rc} already configured")
+    else:
+        prefix = "" if not content or content.endswith("\n") else "\n"
+        with rc.open("a", encoding="utf-8") as stream:
+            stream.write(prefix + line + "\n")
+        actions.append(f"added one line to {rc}")
+    return actions

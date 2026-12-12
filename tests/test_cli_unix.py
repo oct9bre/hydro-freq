@@ -150,7 +150,15 @@ def test_help_describes_sparse_flags(capsys: pytest.CaptureFixture[str]) -> None
     assert main(["-h"]) == 0
     top = capsys.readouterr().out
     assert "Print a shell completion script" in top
+    assert "Install shell completion and exit" in top
     assert "Colour text output" in top
+
+
+def test_install_completion_rejects_unknown_shell(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        main(["--install-completion", "bogus"])
+    assert excinfo.value.code == 2
+    assert "invalid --install-completion" in capsys.readouterr().err
 
 
 def test_help_hides_irrelevant_flags(capsys: pytest.CaptureFixture[str]) -> None:
