@@ -176,23 +176,21 @@ assert load_project("analysis.json").fingerprint() == result.fingerprint
 
 ## CLI
 
+The installed command is `hydro-freq`. Use short or long flags:
+
 ```bash
-PYTHONPATH=src python3 -m hydro_freq.cli data.csv --value-column flow \
-    --estimator mom --return-periods 2 10 100
-
-PYTHONPATH=src python3 -m hydro_freq.cli data.csv --value-column flow \
-    --estimator mle --diagnostics --intervals \
-    --bootstrap 1000 --seed 0 --confidence-level 0.95 --json
-
-PYTHONPATH=src python3 -m hydro_freq.cli data.csv --value-column flow \
-    --distribution gev --estimator mle --return-periods 5 10 100
-
-PYTHONPATH=src python3 -m hydro_freq.cli data.csv --value-column flow \
-    --compare --estimator mle --json
-
-PYTHONPATH=src python3 -m hydro_freq.cli data.csv --value-column flow \
-    --plot results.svg --plot-kind return-period --intervals
+hydro-freq data.csv -c flow -e mom -T 2 10 100
+hydro-freq analyze data.csv -c flow -e mle --diagnostics --intervals \
+    -n 1000 -s 0 --confidence-level 0.95 -j
+hydro-freq analyze data.csv -c flow -d gev -e mle -T 5 10 100
+hydro-freq compare data.csv -c flow -e mle -j
+hydro-freq analyze data.csv -c flow -p results.svg --plot-kind return-period --intervals
 ```
+
+`analyze` is explicit; the first form (no subcommand) is a compatible alias.
+
+From a checkout without installing, prefix any command with
+`PYTHONPATH=src python3 -m hydro_freq.cli` instead of `hydro-freq`.
 
 `--plot` saves a `.png`, `.svg`, `.pdf`, `.jpg` or `.jpeg` file; available
 kinds are `frequency`, `return-period`, `comparison` and `qq`. Use `-p -` to
@@ -211,10 +209,9 @@ formulas.
 Reproducible projects:
 
 ```bash
-PYTHONPATH=src python3 -m hydro_freq.cli data.csv --year-column year \
-    --value-column flow --estimator mle --save-project analysis.json --json
-
-PYTHONPATH=src python3 -m hydro_freq.cli --project analysis.json --json
+hydro-freq analyze data.csv -c flow --year-column year -e mle \
+    -S analysis.json -j
+hydro-freq project run analysis.json -j
 ```
 
 `--project` reruns the exact stored dataset and settings; combining it with any
