@@ -26,6 +26,9 @@ Thumbs.db
 # Jupyter checkpoints
 .ipynb_checkpoints/
 
+# Marimo session state
+__marimo__/
+
 # Personal scratch — never publish
 notebooks/10_my_data.ipynb
 notebooks/T
