@@ -1,0 +1,45 @@
+  [1;38;5;45mHYDRO-FREQ[0m [38;5;244m—[0m [1mModel Selection[0m                                [38;5;244mams_penobscot_30yr[0m
+  [38;5;45mMaximum Likelihood[0m [38;5;244m·[0m [38;5;244m30 observations[0m
+
+  [1;38;5;45mDATASET[0m [38;5;244m────────────────────────────────────────────────────────────────────[0m
+  [38;5;244mDataset         [0m ams_penobscot_30yr
+  [38;5;244mObservations    [0m [1m30[0m
+  [38;5;244mEstimator       [0m Maximum Likelihood
+  [38;5;244mBootstrap       [0m off (p-values not calibrated)
+  [38;5;244mPeriods         [0m 2, 10, 50, 100 years
+  [38;5;244mComparison      [0m quantiles at the longest period (100 years)
+
+  [1;38;5;45mEVIDENCE (ranked by delta AIC; quantile at T=100 years)[0m [38;5;244m────────────────────[0m
+  [38;5;244mFamily[0m              [38;5;244mdAIC[0m     [38;5;244mdBIC[0m      [38;5;244mKS[0m   [38;5;244mKS p[0m      [38;5;244mAD[0m   [38;5;244mAD p[0m     [38;5;244mchi2[0m   [38;5;244mchi2 p[0m        [38;5;244mQ[0m
+  [38;5;244m───────────────[0m   [38;5;244m──────[0m   [38;5;244m──────[0m   [38;5;244m─────[0m   [38;5;244m────[0m   [38;5;244m─────[0m   [38;5;244m────[0m   [38;5;244m──────[0m   [38;5;244m──────[0m   [38;5;244m──────[0m
+  Log-Normal 3P      0.000    0.000   0.085      —   0.188      —    7.333        —   670.70
+  GEV                1.087    1.087   0.070      —   0.171      —    4.000        —   723.39
+  Log-Pearson III    1.643    1.643   0.082      —   0.205      —    4.667        —   585.00
+  Pearson III        2.912    2.912   0.090      —   0.353      —    4.000        —   546.74
+  Gumbel (EV1)       3.144    1.743   0.119      —   0.543      —    4.667        —   483.93
+  Log-Normal         4.995    3.594   0.137      —   0.676      —    4.000        —   492.04
+  Gamma              7.780    6.379   0.153      —   0.934      —   12.667        —   478.51
+  Normal            15.356   13.955   0.184      —   1.566      —   14.000        —   463.36
+
+  [1;38;5;45mNOTES[0m [38;5;244m──────────────────────────────────────────────────────────────────────[0m
+  [38;5;214m![0m This report ranks evidence; it does not choose a distribution for you.
+  [38;5;214m![0m Anderson-Darling weights the tails, so prefer its p-value for design
+    quantiles.
+  [38;5;214m![0m Record your choice, estimator, seed and replicates in the analysis
+    project.
+  [38;5;214m![0m GOF p-values are NOT calibrated in the fast default mode; pass -n 100
+    (or more) to compute bootstrap p-values.
+  [38;5;214m![0m AIC/BIC are comparable only because every family was fitted by MLE on
+    the same sample.
+  [38;5;214m![0m Rule of thumb: delta AIC < 2 means essentially tied; > 10 is strong
+    evidence.
+  [38;5;214m![0m GEV shape xi=0.333 gives a heavier tail; compare quantiles at T=100
+    years before deciding.
+  [38;5;214m![0m At T=100, GEV and Gumbel quantiles differ by more than 20%; the choice
+    materially affects design.
+
+  [1;38;5;45mLEARN MORE[0m [38;5;244m─────────────────────────────────────────────────────────────────[0m
+  [38;5;244mhydro-freq explain[0m [38;5;45mselect[0m   [38;5;244mhydro-freq explain[0m [38;5;45maic[0m   [38;5;244mhydro-freq explain[0m [38;5;45mbic[0m
+  [38;5;244mhydro-freq explain[0m [38;5;45mxi[0m   [38;5;244mhydro-freq explain[0m [38;5;45mp-value[0m
+
+  [38;5;244mfingerprint  d7fd8847264488abbb95e1ea1ebb07fbcfe1cbae299904e5c644adfaf257daa4[0m

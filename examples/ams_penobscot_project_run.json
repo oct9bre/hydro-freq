@@ -1,0 +1,165 @@
+{
+  "dataset": {
+    "active_count": 30,
+    "excluded_count": 0,
+    "imported_count": 30,
+    "inclusion_column": null,
+    "name": "ams_penobscot_30yr",
+    "period": null,
+    "source": null,
+    "units": null,
+    "value_column": null
+  },
+  "diagnostics": {
+    "anderson_darling": {
+      "degrees_of_freedom": null,
+      "estimator": "mle",
+      "expected_count_per_bin": null,
+      "low_expected_count": false,
+      "n_bins": null,
+      "n_bootstrap": 500,
+      "n_failed": 1,
+      "n_successful": 499,
+      "p_value": 0.168,
+      "p_value_method": "parametric bootstrap",
+      "random_state": 7,
+      "statistic": "anderson_darling",
+      "statistic_value": 0.5428053850935761
+    },
+    "chi2": {
+      "degrees_of_freedom": 7,
+      "estimator": "mle",
+      "expected_count_per_bin": 3.0,
+      "low_expected_count": true,
+      "n_bins": 10,
+      "n_bootstrap": 500,
+      "n_failed": 1,
+      "n_successful": 499,
+      "p_value": 0.806,
+      "p_value_method": "parametric bootstrap",
+      "random_state": 7,
+      "statistic": "chi2",
+      "statistic_value": 4.666666666666666
+    },
+    "ks": {
+      "degrees_of_freedom": null,
+      "estimator": "mle",
+      "expected_count_per_bin": null,
+      "low_expected_count": false,
+      "n_bins": null,
+      "n_bootstrap": 500,
+      "n_failed": 1,
+      "n_successful": 499,
+      "p_value": 0.314,
+      "p_value_method": "parametric bootstrap",
+      "random_state": 7,
+      "statistic": "ks",
+      "statistic_value": 0.11928502427464832
+    }
+  },
+  "distribution_comparison": null,
+  "fit": {
+    "converged": true,
+    "distribution": "gumbel",
+    "loc": 226.23075000118527,
+    "log_likelihood": -170.2078074853096,
+    "log_likelihood_at_estimate": null,
+    "method": "mle",
+    "optimiser_message": "Optimization terminated successfully.",
+    "sample_size": 30,
+    "scale": 56.01936892626359,
+    "shape": 0.0
+  },
+  "information_criteria": {
+    "aic": 344.4156149706192,
+    "bic": 347.21800973394346,
+    "k": 2,
+    "log_likelihood": -170.2078074853096,
+    "note": "Log-likelihood is maximised because parameters were fitted by MLE."
+  },
+  "plotting_positions": null,
+  "project": {
+    "config": {
+      "compare": false,
+      "confidence_level": 0.95,
+      "diagnostics": true,
+      "estimator": "mle",
+      "family": "gumbel",
+      "intervals": true,
+      "n_bootstrap": 500,
+      "plotting_position": null,
+      "random_state": 7,
+      "return_periods": [
+        2.0,
+        10.0,
+        50.0,
+        100.0
+      ]
+    },
+    "engine_version": "0.1.0",
+    "fingerprint": "30b44fd9aaf1f4fa10ba990b0c2308c4ce73987a7d32f214720666f5e5e43bd8",
+    "schema_version": 1
+  },
+  "quantile_intervals": {
+    "confidence_level": 0.95,
+    "estimator": "mle",
+    "lower": [
+      225.71505088155516,
+      306.56701237823125,
+      375.53408815306005,
+      403.03784952887145
+    ],
+    "method_label": "parametric bootstrap percentile",
+    "n_bootstrap": 500,
+    "n_failed": 1,
+    "n_successful": 499,
+    "point_estimates": [
+      246.76257251549188,
+      352.2949075295109,
+      444.81489120774256,
+      483.92820665184865
+    ],
+    "random_state": 7,
+    "return_periods": [
+      2.0,
+      10.0,
+      50.0,
+      100.0
+    ],
+    "upper": [
+      268.2321648481783,
+      397.3373971919959,
+      512.9811646054683,
+      561.6918420574509
+    ]
+  },
+  "return_periods": [
+    {
+      "non_exceedance_probability": 0.5,
+      "quantile": 246.76257251549188,
+      "reduced_variate": 0.36651292058166435,
+      "return_period_years": 2.0
+    },
+    {
+      "non_exceedance_probability": 0.9,
+      "quantile": 352.2949075295109,
+      "reduced_variate": 2.2503673273124454,
+      "return_period_years": 10.0
+    },
+    {
+      "non_exceedance_probability": 0.98,
+      "quantile": 444.81489120774256,
+      "reduced_variate": 3.9019386579358333,
+      "return_period_years": 50.0
+    },
+    {
+      "non_exceedance_probability": 0.99,
+      "quantile": 483.92820665184865,
+      "reduced_variate": 4.600149226776579,
+      "return_period_years": 100.0
+    }
+  ],
+  "warnings": [
+    "Bootstrap results are parametric-bootstrap percentile results from the fitted model; they are not claimed to be HYFRAN intervals."
+  ]
+}

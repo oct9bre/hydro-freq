@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Colored report — Select</title>
+<style>body { background:#161b22; color:#c9d1d9; font-family:'DejaVu Sans Mono',Consolas,monospace; font-size:13px; line-height:1.45; margin:24px; white-space:pre-wrap; }</style></head><body>
+  <span style="color:#5fd7ff;font-weight:bold">HYDRO-FREQ</span> <span style="color:#8a8f98">—</span> <span style="font-weight:bold">Model Selection</span>                                <span style="color:#8a8f98">ams_penobscot_30yr</span>
+  <span style="color:#5fd7ff">Maximum Likelihood</span> <span style="color:#8a8f98">·</span> <span style="color:#8a8f98">30 observations</span>
+
+  <span style="color:#5fd7ff;font-weight:bold">DATASET</span> <span style="color:#8a8f98">────────────────────────────────────────────────────────────────────</span>
+  <span style="color:#8a8f98">Dataset         </span> ams_penobscot_30yr
+  <span style="color:#8a8f98">Observations    </span> <span style="font-weight:bold">30</span>
+  <span style="color:#8a8f98">Estimator       </span> Maximum Likelihood
+  <span style="color:#8a8f98">Bootstrap       </span> off (p-values not calibrated)
+  <span style="color:#8a8f98">Periods         </span> 2, 10, 50, 100 years
+  <span style="color:#8a8f98">Comparison      </span> quantiles at the longest period (100 years)
+
+  <span style="color:#5fd7ff;font-weight:bold">EVIDENCE (ranked by delta AIC; quantile at T=100 years)</span> <span style="color:#8a8f98">────────────────────</span>
+  <span style="color:#8a8f98">Family</span>              <span style="color:#8a8f98">dAIC</span>     <span style="color:#8a8f98">dBIC</span>      <span style="color:#8a8f98">KS</span>   <span style="color:#8a8f98">KS p</span>      <span style="color:#8a8f98">AD</span>   <span style="color:#8a8f98">AD p</span>     <span style="color:#8a8f98">chi2</span>   <span style="color:#8a8f98">chi2 p</span>        <span style="color:#8a8f98">Q</span>
+  <span style="color:#8a8f98">───────────────</span>   <span style="color:#8a8f98">──────</span>   <span style="color:#8a8f98">──────</span>   <span style="color:#8a8f98">─────</span>   <span style="color:#8a8f98">────</span>   <span style="color:#8a8f98">─────</span>   <span style="color:#8a8f98">────</span>   <span style="color:#8a8f98">──────</span>   <span style="color:#8a8f98">──────</span>   <span style="color:#8a8f98">──────</span>
+  Log-Normal 3P      0.000    0.000   0.085      —   0.188      —    7.333        —   670.70
+  GEV                1.087    1.087   0.070      —   0.171      —    4.000        —   723.39
+  Log-Pearson III    1.643    1.643   0.082      —   0.205      —    4.667        —   585.00
+  Pearson III        2.912    2.912   0.090      —   0.353      —    4.000        —   546.74
+  Gumbel (EV1)       3.144    1.743   0.119      —   0.543      —    4.667        —   483.93
+  Log-Normal         4.995    3.594   0.137      —   0.676      —    4.000        —   492.04
+  Gamma              7.780    6.379   0.153      —   0.934      —   12.667        —   478.51
+  Normal            15.356   13.955   0.184      —   1.566      —   14.000        —   463.36
+
+  <span style="color:#5fd7ff;font-weight:bold">NOTES</span> <span style="color:#8a8f98">──────────────────────────────────────────────────────────────────────</span>
+  <span style="color:#ffaf00">!</span> This report ranks evidence; it does not choose a distribution for you.
+  <span style="color:#ffaf00">!</span> Anderson-Darling weights the tails, so prefer its p-value for design
+    quantiles.
+  <span style="color:#ffaf00">!</span> Record your choice, estimator, seed and replicates in the analysis
+    project.
+  <span style="color:#ffaf00">!</span> GOF p-values are NOT calibrated in the fast default mode; pass -n 100
+    (or more) to compute bootstrap p-values.
+  <span style="color:#ffaf00">!</span> AIC/BIC are comparable only because every family was fitted by MLE on
+    the same sample.
+  <span style="color:#ffaf00">!</span> Rule of thumb: delta AIC &lt; 2 means essentially tied; &gt; 10 is strong
+    evidence.
+  <span style="color:#ffaf00">!</span> GEV shape xi=0.333 gives a heavier tail; compare quantiles at T=100
+    years before deciding.
+  <span style="color:#ffaf00">!</span> At T=100, GEV and Gumbel quantiles differ by more than 20%; the choice
+    materially affects design.
+
+  <span style="color:#5fd7ff;font-weight:bold">LEARN MORE</span> <span style="color:#8a8f98">─────────────────────────────────────────────────────────────────</span>
+  <span style="color:#8a8f98">hydro-freq explain</span> <span style="color:#5fd7ff">select</span>   <span style="color:#8a8f98">hydro-freq explain</span> <span style="color:#5fd7ff">aic</span>   <span style="color:#8a8f98">hydro-freq explain</span> <span style="color:#5fd7ff">bic</span>
+  <span style="color:#8a8f98">hydro-freq explain</span> <span style="color:#5fd7ff">xi</span>   <span style="color:#8a8f98">hydro-freq explain</span> <span style="color:#5fd7ff">p-value</span>
+
+  <span style="color:#8a8f98">fingerprint  d7fd8847264488abbb95e1ea1ebb07fbcfe1cbae299904e5c644adfaf257daa4</span>
+
+</body></html>
