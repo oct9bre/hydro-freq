@@ -50,30 +50,35 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle -T 10 50 100
 ```
 
 ```text
-HYDRO-FREQ — Frequency Analysis
+  HYDRO-FREQ — Frequency Analysis                                        my_data
+  GEV · Maximum Likelihood · 69 observations
 
-Dataset          my_data
-Observations     69 (imported 69, excluded 0)
-Distribution     GEV
-Estimator        Maximum Likelihood
+  DATASET ────────────────────────────────────────────────────────────────────
+  Observations     69 active  ·  69 imported  ·  0 excluded
 
-PARAMETERS
-Location         43.8002
-Scale            14.5090
-Shape            0.255857
+  PARAMETERS ─────────────────────────────────────────────────────────────────
+  Location         43.8002
+  Scale            14.5090
+  Shape (xi)       0.255857
+  Log-likelihood   -303.5931
+  Fit criteria     AIC 613.19   BIC 619.89
 
-RETURN PERIODS
-Period        Exceedance     Quantile
-10 years           10.0%        87.95
-50 years            2.0%       140.98
-100 years           1.0%       171.08
+  RETURN PERIODS ─────────────────────────────────────────────────────────────
+  Period   Exceedance   Quantile   Size
+  ──────   ──────────   ────────   ────
+  10 yr         10.0%      87.95   ██████▏
+  50 yr          2.0%     140.98   █████████▉
+  100 yr         1.0%     171.08   ████████████
 
-Methodology: GEV — Maximum Likelihood
+  NOTES ──────────────────────────────────────────────────────────────────────
+  ! GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and
+    xi = 0 reduces to Gumbel.
 
-NOTES
-  - GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and xi = 0 reduces to Gumbel.
+  LEARN MORE ─────────────────────────────────────────────────────────────────
+  hydro-freq explain return-period   hydro-freq explain loc
+  hydro-freq explain scale   hydro-freq explain xi
 
-Analysis fingerprint: 8e9321b2485b803a9164469bad82517e9004dd0e4fee921154ffeb160cfb9dc0
+  fingerprint  8e9321b2485b803a9164469bad82517e9004dd0e4fee921154ffeb160cfb9dc0
 ```
 
 Reading it:
@@ -94,42 +99,57 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle \
 ```
 
 ```text
-HYDRO-FREQ — Frequency Analysis
+  HYDRO-FREQ — Frequency Analysis                                        my_data
+  GEV · Maximum Likelihood · 69 observations
 
-Dataset          my_data
-Observations     69 (imported 69, excluded 0)
-Distribution     GEV
-Estimator        Maximum Likelihood
+  DATASET ────────────────────────────────────────────────────────────────────
+  Observations     69 active  ·  69 imported  ·  0 excluded
 
-PARAMETERS
-Location         43.8002
-Scale            14.5090
-Shape            0.255857
+  PARAMETERS ─────────────────────────────────────────────────────────────────
+  Location         43.8002
+  Scale            14.5090
+  Shape (xi)       0.255857
+  Log-likelihood   -303.5931
+  Fit criteria     AIC 613.19   BIC 619.89
 
-RETURN PERIODS
-Period        Exceedance     Quantile
-10 years           10.0%        87.95
-50 years            2.0%       140.98
-100 years           1.0%       171.08
+  RETURN PERIODS ─────────────────────────────────────────────────────────────
+  Period   Exceedance   Quantile   Size
+  ──────   ──────────   ────────   ────
+  10 yr         10.0%      87.95   ██████▏
+  50 yr          2.0%     140.98   █████████▉
+  100 yr         1.0%     171.08   ████████████
 
-GOODNESS OF FIT
-  KS               statistic=0.0535  p=0.8472
-  Anderson-Darling statistic=0.2064  p=0.7907
-  Chi-square       statistic=3.3188  p=0.9070, 10 bins, df=6
+  GOODNESS OF FIT ────────────────────────────────────────────────────────────
+  Test               Statistic        p
+  ────────────────   ─────────   ──────
+  KS                    0.0535   0.8472
+  Anderson-Darling      0.2064   0.7907
+  Chi-square            3.3188   0.9070
 
-UNCERTAINTY (90% bootstrap percentile)
-Period          Estimate      Lower      Upper
-10 years           87.95      76.16     101.21
-50 years          140.98     109.27     191.40
-100 years         171.08     123.73     253.65
+  bootstrap n=300, successful=300, failed=0, seed=7
 
-Methodology: GEV — Maximum Likelihood
+  UNCERTAINTY (90% BOOTSTRAP PERCENTILE) ─────────────────────────────────────
+  Period   Estimate          Interval   Range
+  ──────   ────────   ───────────────   ─────
+  10 yr       87.95    76.16 – 101.21   ├━●━─────────────┤
+  50 yr      140.98   109.27 – 191.40   ├───━━●━━━━━─────┤
+  100 yr     171.08   123.73 – 253.65   ├────━━━━●━━━━━━━┤
 
-NOTES
-  - GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and xi = 0 reduces to Gumbel.
-  - Bootstrap results are parametric-bootstrap percentile results from the fitted model; they are not claimed to be HYFRAN intervals.
+  percentile intervals, refit=mle, n=300, seed=7
 
-Analysis fingerprint: fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
+  NOTES ──────────────────────────────────────────────────────────────────────
+  ! GEV shape is reported as xi; scipy.stats.genextreme uses c = -xi, and
+    xi = 0 reduces to Gumbel.
+  ! Bootstrap results are parametric-bootstrap percentile results from the
+    fitted model; they are not claimed to be HYFRAN intervals.
+
+  LEARN MORE ─────────────────────────────────────────────────────────────────
+  hydro-freq explain return-period   hydro-freq explain loc
+  hydro-freq explain scale   hydro-freq explain xi   hydro-freq explain p-value
+  hydro-freq explain chi-square   hydro-freq explain bootstrap
+  hydro-freq explain intervals
+
+  fingerprint  fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
 ```
 
 Why bootstrap instead of `scipy.stats.kstest`: the parameters were estimated from this same sample, so textbook p-values are too optimistic. Each replicate is simulated from the fitted curve, **refitted with the same estimator**, and compared. The seed and replicate count are printed so the result is reproducible.
@@ -226,11 +246,11 @@ Suffixes: `.png`, `.svg`, `.pdf`, `.jpg`, `.jpeg`. Plotting never calls `show()`
 ## 8. Quick reference
 
 <!-- BEGIN GENERATED FACTS -->
-Verification: `600 tests passing` — GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
+Verification: `614 tests passing` — GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 
 | Item | Canonical value |
 |---|---|
-| Tests | `python3 -m pytest` (600 passing) |
+| Tests | `python3 -m pytest` (614 passing) |
 | GEV MLE | `loc=43.8002, scale=14.5090, xi=+0.255857` |
 | HYFRAN labels | `u=43.8002, alpha=14.509, k=-0.255857` |
 | GEV T=10 / 50 / 100 | `87.95 / 140.98 / 171.08 mm` |

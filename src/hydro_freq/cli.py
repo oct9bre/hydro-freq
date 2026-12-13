@@ -13,9 +13,13 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, NoReturn, Sequence
+
+from hydro_freq.style import Style, choose_style, clamp_width, visible
 
 from hydro_freq.completion import SHELLS
 
@@ -47,6 +51,15 @@ SUBCOMMANDS = (
 )
 COLOR_CHOICES = ("auto", "always", "never")
 FORMAT_CHOICES = ("text", "json", "csv")
+
+
+@dataclass(frozen=True)
+class GlobalSettings:
+    """Flags stripped from argv before subparsers see it."""
+
+    color: str = "auto"
+    ascii_only: bool = False
+    bars: bool = True
 PLOT_KINDS = ("frequency", "return-period", "comparison", "qq")
 
 _ENGINE_LOADED = False
@@ -348,7 +361,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--color", choices=COLOR_CHOICES, default="auto",
-        help="Colour text output (auto only on a TTY; never in JSON)",
+        help="Colour text output (auto only on a TTY; never in JSON or files)",
+    )
+    parser.add_argument(
+        "--ascii", action="store_true",
+        help="Use ASCII instead of box-drawing glyphs in text reports",
+    )
+    parser.add_argument(
+        "--no-bars", action="store_false", dest="bars",
+        help="Omit the proportional Size column from return-period tables",
     )
     subcommands = parser.add_subparsers(dest="command", metavar="COMMAND")
 
@@ -450,10 +471,12 @@ def completion_script(shell: str) -> str:
 
 def _extract_globals(
     raw: list[str],
-) -> tuple[list[str], str, str | None, str | None]:
-    """Remove global flags from argv and return (rest, color, print, install)."""
+) -> tuple[list[str], GlobalSettings, str | None, str | None]:
+    """Remove global flags and return (rest, settings, print, install)."""
     rest: list[str] = []
     color = "auto"
+    ascii_only = False
+    bars = True
     completion = None
     install = None
     index = 0
@@ -466,6 +489,10 @@ def _extract_globals(
             if index >= len(raw):
                 _fail_usage("--color requires a value")
             color = raw[index]
+        elif token == "--ascii":
+            ascii_only = True
+        elif token == "--no-bars":
+            bars = False
         elif token.startswith("--print-completion="):
             completion = token.split("=", 1)[1]
         elif token == "--print-completion":
@@ -498,7 +525,7 @@ def _extract_globals(
             _fail_usage(
                 f"invalid {name} '{value}' (choose from {', '.join(SHELLS)})"
             )
-    return rest, color, completion, install
+    return rest, GlobalSettings(color=color, ascii_only=ascii_only, bars=bars), completion, install
 
 
 def _resolve_command(rest: list[str]) -> tuple[str, list[str]]:
@@ -574,39 +601,33 @@ def _project_from_csv(args: argparse.Namespace, *, compare: bool = False) -> Pro
     return project
 
 
-def _color_enabled(setting: str) -> bool:
-    if os.environ.get("NO_COLOR"):
-        return False
-    if setting == "always":
-        return True
-    if setting == "never":
-        return False
-    return sys.stdout.isatty()
+def _style_for_sink(settings: GlobalSettings, args: argparse.Namespace | None = None) -> Style:
+    """Choose colour from the destination, never from --color alone.
 
-
-def _colorize(text: str) -> str:
-    headers = (
-        "HYDRO-FREQ", "Dataset:", "Dataset ", "Distribution:", "Distribution ",
-        "Estimator:", "Estimator ", "loc:", "Return periods:", "PARAMETERS",
-        "RETURN PERIODS", "GOODNESS OF FIT", "UNCERTAINTY", "MODEL COMPARISON",
-        "PLOTTING POSITIONS", "NOTES", "Methodology:", "Goodness of fit",
-        "Quantile intervals", "Distribution comparison", "Warnings:",
-        "Fingerprint:", "Analysis fingerprint:",
+    This is the only place in the codebase that calls ``isatty()``.  A file
+    destination is never a TTY, even with ``--color always``.
+    """
+    output = getattr(args, "output", None) if args is not None else None
+    tty = False if output else sys.stdout.isatty()
+    encoding = "utf-8" if output else (sys.stdout.encoding or "")
+    # A file is never a colour sink: --color always must not override it.
+    color = "never" if output else settings.color
+    return choose_style(
+        color,
+        tty=tty,
+        encoding=encoding,
+        ascii_only=settings.ascii_only,
     )
-    lines = []
-    for line in text.splitlines():
-        if line.startswith(headers):
-            lines.append(f"\033[1m{line}\033[0m")
-        elif line.lstrip().startswith("- "):
-            lines.append(f"\033[33m{line}\033[0m")
-        else:
-            lines.append(line)
-    return "\n".join(lines)
+
+
+def _text_width() -> int:
+    return clamp_width(min(shutil.get_terminal_size((80, 24)).columns, 80))
 
 
 EXPLANATIONS = (
     ("Distribution:", "  Note: loc is the location (HYFRAN u), scale is spread (HYFRAN alpha)."),
     ("Distribution ", "  Note: loc is the location (HYFRAN u), scale is spread (HYFRAN alpha)."),
+    ("PARAMETERS", "  Note: loc is the location (HYFRAN u), scale is spread (HYFRAN alpha)."),
     ("Return periods:", "  Note: q = 1 - 1/T; a 100-year event has a 1% exceedance chance per year."),
     ("RETURN PERIODS", "  Note: q = 1 - 1/T; a 100-year event has a 1% chance per year."),
     ("Goodness of fit", "  Note: p-values come from simulating and refitting the same model."),
@@ -618,13 +639,15 @@ EXPLANATIONS = (
 )
 
 
-def _with_explanations(text: str) -> str:
-    lines = text.splitlines()
+def _with_explanations(text: str, style: Style | None = None) -> str:
+    """Insert notes after known labels, including already-styled sections."""
+    role = style if style is not None else Style.plain()
     result: list[str] = []
-    for line in lines:
+    for line in text.splitlines():
         result.append(line)
+        label = visible(line).lstrip()
         for marker, note in EXPLANATIONS:
-            if line.startswith(marker):
+            if label.startswith(marker):
                 result.append(note)
                 break
     return "\n".join(result)
@@ -641,7 +664,14 @@ def _payload(result: Any) -> dict[str, Any]:
     return payload
 
 
-def _render(result: Any, args: argparse.Namespace, color: str) -> str:
+def _render(
+    result: Any,
+    args: argparse.Namespace,
+    *,
+    style: Style,
+    width: int,
+    bars: bool,
+) -> str:
     fmt = getattr(args, "format", "text")
     if args.json:
         fmt = "json"
@@ -650,13 +680,18 @@ def _render(result: Any, args: argparse.Namespace, color: str) -> str:
     if fmt == "csv":
         return result.report.return_periods.to_csv(index=False).rstrip("\n")
     if getattr(args, "verbose", False):
+        # The technical view stays plain by design; only its content matters.
         text = format_report_text(result.report) + f"\nFingerprint: {result.fingerprint}"
     else:
-        text = format_report_polished(result.report, result.fingerprint)
+        text = format_report_polished(
+            result.report,
+            result.fingerprint,
+            style=style,
+            width=width,
+            bars=bars,
+        )
     if getattr(args, "explain", False):
-        text = _with_explanations(text)
-    if _color_enabled(color):
-        text = _colorize(text)
+        text = _with_explanations(text, style)
     return text
 
 
@@ -715,8 +750,9 @@ options:
 """
 
 
-def _explain_main(argv: Sequence[str]) -> int:
+def _explain_main(argv: Sequence[str], style: Style | None = None) -> int:
     """Render a plain-language explanation without importing the engine."""
+    role = style if style is not None else Style.plain()
     parser = FriendlyArgumentParser(
         prog="hydro-freq explain", add_help=False,
         description="Explain one Hydro-Freq concept in plain language.",
@@ -740,7 +776,7 @@ def _explain_main(argv: Sequence[str]) -> int:
             }
             print(json.dumps(payload, indent=2, sort_keys=True))
         else:
-            print(format_index())
+            print(format_index(style=role))
         return 0
 
     entry = lookup(args.term)
@@ -763,31 +799,21 @@ def _explain_main(argv: Sequence[str]) -> int:
     if entry.term == "decisions":
         print(format_decisions())
     elif entry.term == "hyfran":
-        print(format_term(entry))
+        print(format_term(entry, style=role))
         print()
         print(format_decisions(hyfran_decisions()))
     else:
-        print(format_term(entry))
+        print(format_term(entry, style=role))
     return 0
 
 
-def _fast_explain_args(raw: list[str]) -> list[str] | None:
-    """Return explain tokens if this command can skip the numerical engine."""
-    index = 0
-    while index < len(raw):
-        token = raw[index]
-        if token == "--color":
-            index += 2
-        elif token.startswith("--color="):
-            index += 1
-        elif token in ("--print-completion", "--install-completion") or token.startswith(
-            ("--print-completion=", "--install-completion=")
-        ):
-            return None
-        else:
-            break
-    if index < len(raw) and raw[index] == "explain":
-        return raw[index + 1:]
+def _fast_explain_args(raw: list[str]) -> tuple[list[str], GlobalSettings] | None:
+    """Return explain tokens and global settings, skipping the engine if possible."""
+    rest, settings, completion, install = _extract_globals(raw)
+    if completion or install:
+        return None
+    if rest and rest[0] == "explain":
+        return list(rest[1:]), settings
     return None
 
 
@@ -796,10 +822,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     raw = list(argv) if argv is not None else sys.argv[1:]
     explain_args = _fast_explain_args(raw)
     if explain_args is not None:
-        return _explain_main(explain_args)
+        tokens, settings = explain_args
+        return _explain_main(tokens, _style_for_sink(settings))
     parser = build_parser()
     try:
-        rest, color, completion, install = _extract_globals(raw)
+        rest, settings, completion, install = _extract_globals(raw)
         if completion:
             print(completion_script(completion))
             return 0
@@ -814,6 +841,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.print_help()
             return 0
         args = parser.parse_args([command, *tokens])
+        style = _style_for_sink(settings, args)
+        width = _text_width()
         if command in ("analyze", "compare", "plot", "select") and args.csv is None and args.project is None:
             parser.error("provide a CSV path, '-' for stdin, or --project")
         if getattr(args, "plot", None) == "-" and (
@@ -831,12 +860,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 tokens_out.append("-j")
             if args.term:
                 tokens_out.append(args.term)
-            return _explain_main(tokens_out)
+            return _explain_main(tokens_out, style)
 
         if command == "hyfran":
             reference = json.loads(args.reference.read_text(encoding="utf-8"))
             result = compare_hyfran_reference(reference, estimator=args.estimator)
-            text = json.dumps(result, indent=2) if args.json or args.format == "json" else format_comparison(result)
+            text = (
+                json.dumps(result, indent=2)
+                if args.json or args.format == "json"
+                else format_comparison(result, style=style, width=width)
+            )
             _emit(text, args)
             return 0
 
@@ -875,7 +908,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             elif getattr(args, "verbose", False):
                 text = format_selection(selection)
             else:
-                text = format_selection_polished(selection, project.fingerprint())
+                text = format_selection_polished(
+                    selection, project.fingerprint(), style=style, width=width
+                )
             _emit(text, args)
             return 0
 
@@ -897,7 +932,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 0
             project = load_project(args.path)
             result = run_project(project)
-            _emit(_render(result, args, color), args)
+            _emit(
+                _render(result, args, style=style, width=width, bars=settings.bars),
+                args,
+            )
             return 0
 
         if args.project:
@@ -921,7 +959,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         _make_plot(project.dataset.values, result.fit, result.intervals, args, project.config.estimator)
         if getattr(args, "plot", None) == "-":
             return 0
-        _emit(_render(result, args, color), args)
+        _emit(
+            _render(result, args, style=style, width=width, bars=settings.bars),
+            args,
+        )
         return 0
     except (ValueError, TypeError, RuntimeError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

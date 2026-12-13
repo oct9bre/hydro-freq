@@ -32,6 +32,7 @@ from hydro_freq.diagnostics import (
 from hydro_freq.distributions import available_families, ppf
 from hydro_freq.estimation import fit_distribution, log_likelihood_for_fit
 from hydro_freq.report import _FAMILY_LABELS, _METHOD_LABELS, _to_jsonable
+from hydro_freq.style import Report as TextReport, Style, clamp_width, pack_chunks
 
 COLUMNS = (
     "family", "n_parameters", "log_likelihood", "aic", "delta_aic",
@@ -350,15 +351,46 @@ def _fmt(value: Any, spec: str = ".3f") -> str:
     return format(float(value), spec)
 
 
-def format_selection_polished(result: SelectionResult, fingerprint: str) -> str:
+def _selection_rows(result: SelectionResult) -> list[list[tuple[str, str]]]:
+    """Evidence rows, ranked by delta AIC, as (plain, styled) cell pairs."""
+    rows: list[list[tuple[str, str]]] = []
+    ranked = result.rows.sort_values("delta_aic", na_position="last")
+    for row in ranked.itertuples(index=False):
+        family = _FAMILY_LABELS.get(row.family, row.family)
+        values = (
+            _fmt(row.delta_aic),
+            _fmt(row.delta_bic),
+            _fmt(row.ks_statistic),
+            _fmt(row.ks_p_value),
+            _fmt(row.ad_statistic),
+            _fmt(row.ad_p_value),
+            _fmt(row.chi2_statistic),
+            _fmt(row.chi2_p_value),
+            _fmt(row.longest_quantile, ".2f"),
+        )
+        rows.append([(family, family)] + [(value, value) for value in values])
+    return rows
+
+
+def format_selection_polished(
+    result: SelectionResult,
+    fingerprint: str,
+    *,
+    style: Style | None = None,
+    width: int = 80,
+    bars: bool = True,
+) -> str:
     """Return the default, reader-friendly text rendering of ``result``.
 
     :func:`format_selection` remains the complete technical rendering (the
     CLI's ``--verbose`` mode).  This view keeps every caveat visible and always
     prints the full fingerprint; it never changes the evidence, estimator or
     settings.  When bootstrap p-values are off, the table shows ``—`` in every
-    p column and says so in the header.
+    p column and says so in the header.  The evidence table keeps its natural
+    width even when that exceeds the prose layout width.
     """
+    s = style if style is not None else Style.plain()
+    r = TextReport(s, clamp_width(width))
     settings = result.settings
     name = settings.get("name") or "dataset"
     units = settings.get("units")
@@ -366,54 +398,54 @@ def format_selection_polished(result: SelectionResult, fingerprint: str) -> str:
     periods = ", ".join(f"{period:g}" for period in settings["return_periods"])
     longest = float(settings["longest_period"])
 
-    lines = [
-        "HYDRO-FREQ — Model Selection",
-        "",
-        f"Dataset          {name}",
-        f"Observations     {settings['sample_size']}",
-    ]
+    title = (
+        f"{s.title('HYDRO-FREQ')} {s.muted(s.dash())} "
+        f"{s.strong('Model Selection')}"
+    )
+    subtitle = (
+        f"{s.accent(method)} {s.muted(s.bullet())} "
+        f"{s.muted(str(settings['sample_size']) + ' observations')}"
+    )
+    r.header(title, s.muted(name), subtitle)
+
+    r.section("Dataset")
+    r.kv("Dataset", name)
+    r.kv("Observations", s.strong(str(settings["sample_size"])))
     if units:
-        lines.append(f"Units            {units}")
-    lines.extend(
-        [
-            f"Estimator        {method}",
-            f"Bootstrap        {_bootstrap_label(settings)}",
-            f"Periods          {periods} years",
-            f"Comparison       quantiles at the longest period ({longest:g} years)",
-        ]
+        r.kv("Units", units)
+    r.kv("Estimator", method)
+    r.kv("Bootstrap", _bootstrap_label(settings))
+    r.kv("Periods", f"{periods} years")
+    r.kv(
+        "Comparison",
+        f"quantiles at the longest period ({longest:g} years)",
     )
 
-    lines.extend(
-        [
-            "",
-            f"EVIDENCE (ranked by delta AIC; quantile at T={longest:g} years)",
-            f"{'Family':<16} {'dAIC':>7} {'dBIC':>7} {'KS':>8} {'KS p':>7} "
-            f"{'AD':>8} {'AD p':>7} {'chi2':>8} {'chi2 p':>7} {'Q':>10}",
-        ]
+    r.section(
+        f"EVIDENCE (ranked by delta AIC; quantile at T={longest:g} years)",
+        upper=False,
     )
-    ranked = result.rows.sort_values("delta_aic", na_position="last")
-    for row in ranked.itertuples(index=False):
-        family = _FAMILY_LABELS.get(row.family, row.family)
-        lines.append(
-            f"{family:<16} {_fmt(row.delta_aic):>7} {_fmt(row.delta_bic):>7} "
-            f"{_fmt(row.ks_statistic):>8} {_fmt(row.ks_p_value):>7} "
-            f"{_fmt(row.ad_statistic):>8} {_fmt(row.ad_p_value):>7} "
-            f"{_fmt(row.chi2_statistic):>8} {_fmt(row.chi2_p_value):>7} "
-            f"{_fmt(row.longest_quantile, '.2f'):>10}"
-        )
+    r.table(
+        [
+            "Family", "dAIC", "dBIC", "KS", "KS p",
+            "AD", "AD p", "chi2", "chi2 p", "Q",
+        ],
+        _selection_rows(result),
+        ["left"] + ["right"] * 9,
+    )
 
-    lines.extend(["", "NOTES"])
-    lines.extend(f"  - {note}" for note in result.notes)
-    lines.extend(
-        [
-            "",
-            "LEARN MORE",
-            "  hydro-freq explain select",
-            "  hydro-freq explain aic",
-            "  hydro-freq explain bic",
-            "  hydro-freq explain xi",
-            "  hydro-freq explain p-value",
-        ]
-    )
-    lines.extend(["", f"Analysis fingerprint: {fingerprint}"])
-    return "\n".join(lines)
+    if result.notes:
+        r.section("Notes")
+        for note in result.notes:
+            r.note(note)
+
+    r.section("Learn more")
+    chunks = [
+        s.muted("hydro-freq explain") + " " + s.accent(term)
+        for term in ("select", "aic", "bic", "xi", "p-value")
+    ]
+    r.lines.extend("  " + line for line in pack_chunks(chunks, r.width))
+
+    r.blank()
+    r.lines.append("  " + s.muted(f"fingerprint  {fingerprint}"))
+    return r.render()

@@ -23,10 +23,10 @@ def test_text_output(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None
     captured = capsys.readouterr()
     assert code == 0
     assert "HYDRO-FREQ — Frequency Analysis" in captured.out
-    assert "Estimator        Method of Moments" in captured.out
+    assert "Gumbel (EV1) · Method of Moments" in captured.out
     assert "Quantile (m3/s)" in captured.out
     assert "RETURN PERIODS" in captured.out
-    assert "Analysis fingerprint:" in captured.out
+    assert "fingerprint  " in captured.out
     assert "maximise" in captured.out  # caveat stays visible by default
     assert captured.err == ""
 

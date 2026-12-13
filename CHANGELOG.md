@@ -7,11 +7,22 @@ Keep a Changelog; versions use semantic versioning.
 
 ### Changed
 
+- Text reports now use a role-based editorial style layer: section rules,
+  borderless tables, proportional quantile bars and a shared-axis uncertainty
+  bar. Colour is decided from the sink, so `-o FILE` never receives ANSI,
+  `NO_COLOR` still wins, and stripping SGR reproduces plain output exactly.
+  `--verbose` stays plain by design; its content is unchanged.
+- Shell completion covers the new global `--ascii` and `--no-bars` flags.
 - Shell completion is generated from one declarative spec shared by bash, zsh
   and fish. It covers every command, `project run|show`, per-command options,
   their value choices (families, estimators, formats, plot kinds, `explain`
   terms) and file paths. `--install-completion SHELL` installs it with one line
   in the shell startup file; `--print-completion SHELL` prints the script.
+
+### Note
+
+- `docs/demo.cast` was recorded before this output change; it shows the old
+  plain report and has not been re-recorded.
 
 ## [0.1.0] - 2026-12-11
 

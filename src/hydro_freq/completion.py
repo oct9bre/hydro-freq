@@ -319,6 +319,8 @@ def build_completion_spec() -> Command:
             choice("--print-completion", "Print a shell completion script", shells),
             choice("--install-completion", "Install shell completion and exit", shells),
             choice("--color", "Colour text output", colors),
+            flag("--ascii", "Use ASCII glyphs in text reports"),
+            flag("--no-bars", "Omit the Size column from return-period tables"),
             help_option,
         ),
         subcommands=(analyze, compare, hyfran, project, plot, select, explain),

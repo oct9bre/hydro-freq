@@ -65,18 +65,25 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle -p - | icat -
 ## Expected highlights
 
 ```text
-GOODNESS OF FIT
-  KS               statistic=0.0535  p=0.8472
-  Anderson-Darling statistic=0.2064  p=0.7907
-  Chi-square       statistic=3.3188  p=0.9070, 10 bins, df=6
+  GOODNESS OF FIT ────────────────────────────────────────────────────────────
+  Test               Statistic        p
+  ────────────────   ─────────   ──────
+  KS                    0.0535   0.8472
+  Anderson-Darling      0.2064   0.7907
+  Chi-square            3.3188   0.9070
 
-UNCERTAINTY (90% bootstrap percentile)
-Period          Estimate      Lower      Upper
-10 years           87.95      76.16     101.21
-50 years          140.98     109.27     191.40
-100 years         171.08     123.73     253.65
+  bootstrap n=300, successful=300, failed=0, seed=7
 
-Analysis fingerprint: fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
+  UNCERTAINTY (90% BOOTSTRAP PERCENTILE) ─────────────────────────────────────
+  Period   Estimate          Interval   Range
+  ──────   ────────   ───────────────   ─────
+  10 yr       87.95    76.16 – 101.21   ├━●━─────────────┤
+  50 yr      140.98   109.27 – 191.40   ├───━━●━━━━━─────┤
+  100 yr     171.08   123.73 – 253.65   ├────━━━━●━━━━━━━┤
+
+  percentile intervals, refit=mle, n=300, seed=7
+
+  fingerprint  fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
 ```
 
 Add `-V` / `--verbose` for the full technical report (reduced variate, full precision, AIC/BIC).

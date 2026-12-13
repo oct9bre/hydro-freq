@@ -82,29 +82,34 @@ Rules worth remembering:
 Run the Gumbel method-of-moments fit and read the output:
 
 ```text
-HYDRO-FREQ — Frequency Analysis
+  HYDRO-FREQ — Frequency Analysis                                       tutorial
+  Gumbel (EV1) · Method of Moments · 10 observations
 
-Dataset          tutorial
-Observations     10 (imported 10, excluded 0)
-Distribution     Gumbel (EV1)
-Estimator        Method of Moments
+  DATASET ────────────────────────────────────────────────────────────────────
+  Observations     10 active  ·  10 imported  ·  0 excluded
+  Units            mm
 
-PARAMETERS
-Location         24.6522
-Scale            12.7324
+  PARAMETERS ─────────────────────────────────────────────────────────────────
+  Location         24.6507
+  Scale            12.7324
+  Log-lik (at est.) -41.1364
 
-RETURN PERIODS
-Period        Exceedance     Quantile
-2 years            50.0%        29.32
-10 years           10.0%        53.30
-100 years           1.0%        83.22
+  RETURN PERIODS ─────────────────────────────────────────────────────────────
+  Period   Exceedance   Quantile (mm)   Size
+  ──────   ──────────   ─────────────   ────
+  2 yr          50.0%           29.32   ████▎
+  10 yr         10.0%           53.30   ███████▋
+  100 yr         1.0%           83.22   ████████████
 
-Methodology: Gumbel (EV1) — Method of Moments
+  NOTES ──────────────────────────────────────────────────────────────────────
+  ! MOM parameters do not maximise the likelihood; AIC/BIC are omitted and
+    log_likelihood_at_estimate is not maximised.
 
-NOTES
-  - MOM parameters do not maximise the likelihood; AIC/BIC are omitted and log_likelihood_at_estimate is not maximised.
+  LEARN MORE ─────────────────────────────────────────────────────────────────
+  hydro-freq explain return-period   hydro-freq explain loc
+  hydro-freq explain scale   hydro-freq explain aic
 
-Analysis fingerprint: aa82a9e9acf9badb7983420d239889f63cbcb4d6883b0187780ed0ba330772f6
+  fingerprint  aa82a9e9acf9badb7983420d239889f63cbcb4d6883b0187780ed0ba330772f6
 ```
 
 The default view is deliberately short and readable. Add `-V` / `--verbose` for the full technical report (reduced variate, full precision, likelihood label). `-j` still returns the complete JSON document.
@@ -470,7 +475,7 @@ print(result.fingerprint)
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
 <!-- BEGIN GENERATED FACTS -->
-Run `python3 -m pytest` at any time: 600 automated tests
+Run `python3 -m pytest` at any time: 614 automated tests
 cover every module used above, including execution of all twelve tutorial
 notebooks. Verified reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 Provenance and deliberate differences: `docs/decisions.md`.

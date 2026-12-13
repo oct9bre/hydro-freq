@@ -18,6 +18,7 @@ import numpy as np
 from hydro_freq.analysis import return_period_table
 from hydro_freq.data import validate_ams
 from hydro_freq.estimation.gev import fit_gev
+from hydro_freq.style import Style
 
 # Bundled as package data so `hydro-freq hyfran` also works after pip install.
 DEFAULT_REFERENCE = files("hydro_freq").joinpath("data", "hyfran_reference.json")
@@ -103,7 +104,9 @@ def compare_hyfran_reference(
     }
 
 
-def format_comparison(result: dict[str, Any]) -> str:
+def format_comparison(
+    result: dict[str, Any], *, style: Style | None = None, width: int = 80
+) -> str:
     """Render a structured comparison in the TESTING.md order."""
     lines = [
         "HYFRAN / reference comparison (order: sample, moments, parameters, quantiles, uncertainty)",
@@ -147,7 +150,21 @@ def format_comparison(result: dict[str, Any]) -> str:
         lines.append("")
         lines.append("Notes:")
         lines.extend(f"  - {note}" for note in result["notes"])
-    return "\n".join(lines)
+
+    s = style if style is not None else Style.plain()
+    styled: list[str] = []
+    for index, line in enumerate(lines):
+        if index == 0:
+            styled.append(s.title(line))
+        elif line == "Notes:" or (
+            len(line) > 2 and line[0].isdigit() and line[1:3] == ". "
+        ):
+            styled.append(s.section(line))
+        elif line.lstrip().startswith("- "):
+            styled.append(s.warn(line))
+        else:
+            styled.append(line)
+    return "\n".join(styled)
 
 
 def main(argv: list[str] | None = None) -> int:

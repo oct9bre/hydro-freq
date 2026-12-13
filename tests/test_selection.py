@@ -66,13 +66,13 @@ def test_polished_selection_keeps_caveats_and_full_fingerprint() -> None:
     assert result.settings["name"] == "my_data"
     assert result.settings["units"] == "mm"
     text = format_selection_polished(result, "abc123full")
-    assert text.startswith("HYDRO-FREQ — Model Selection")
+    assert text.startswith("  HYDRO-FREQ — Model Selection")
     assert "Dataset          my_data" in text
     assert "Units            mm" in text
     assert "Periods          10, 50 years" in text
     assert "quantiles at the longest period (50 years)" in text
     assert "EVIDENCE (ranked by delta AIC" in text
-    assert "Analysis fingerprint: abc123full" in text
+    assert "fingerprint  abc123full" in text
     assert "does not choose a distribution" in text
     assert "hydro-freq explain select" in text
     assert "hydro-freq explain p-value" in text
@@ -117,7 +117,7 @@ def test_polished_selection_handles_missing_information_criteria() -> None:
     text = format_selection_polished(result, "fp")
     assert "—" in text
     assert "not MLE" in text
-    assert "Analysis fingerprint: fp" in text
+    assert "fingerprint  fp" in text
 
 
 def test_non_mle_omits_information_criteria() -> None:
@@ -175,7 +175,7 @@ def test_cli_select_text_json_csv_and_help(
     out = capsys.readouterr().out
     assert "HYDRO-FREQ — Model Selection" in out
     assert "Units            mm" in out
-    assert "Analysis fingerprint:" in out
+    assert "fingerprint  " in out
     assert "chi2_low_expected_count" not in out
 
     assert main([
