@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -111,8 +112,39 @@ def test_color_rules(tmp_path: Path, capsys: pytest.CaptureFixture[str],
     monkeypatch.setenv("NO_COLOR", "1")
     assert main([csv, "-c", "flow", "--color", "always"]) == 0
     assert "\033[" not in capsys.readouterr().out
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    plain = main([csv, "-c", "flow", "--color", "never"])
+    plain_out = capsys.readouterr().out
+    assert plain == 0
+    coloured = main([csv, "-c", "flow", "--color", "always"])
+    coloured_out = capsys.readouterr().out
+    assert coloured == 0
+    assert re.sub(r"\033\[[0-9;]*m", "", coloured_out) == plain_out
+
     payload = _json([csv, "-c", "flow", "--color", "always", "-j"], capsys)
     assert payload["fit"]["method"] == "mom"
+
+    assert main([csv, "-c", "flow", "-f", "csv", "--color", "always"]) == 0
+    csv_out = capsys.readouterr().out
+    assert "\033[" not in csv_out
+    assert csv_out.startswith("return_period_years")
+
+    output = tmp_path / "report.txt"
+    assert main([csv, "-c", "flow", "--color", "always", "-o", str(output)]) == 0
+    assert capsys.readouterr().out == ""
+    assert "\033[" not in output.read_text(encoding="utf-8")
+
+    assert main([csv, "-c", "flow", "--ascii", "--color", "never"]) == 0
+    ascii_out = capsys.readouterr().out
+    assert all(ord(char) < 128 for char in ascii_out)
+
+    assert main([csv, "-c", "flow", "--no-bars", "--color", "never"]) == 0
+    assert "Size" not in capsys.readouterr().out
+
+    assert main([csv, "-c", "flow", "--color", "never", "--verbose"]) == 0
+    verbose = capsys.readouterr().out
+    assert "reduced_variate" in verbose
+    assert "\033[" not in verbose
 
 
 def test_explain_adds_notes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -122,6 +154,13 @@ def test_explain_adds_notes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) 
     out = capsys.readouterr().out
     assert "q = 1 - 1/T" in out
     assert "HYFRAN u" in out
+
+    assert main([
+        "analyze", _csv(tmp_path), "-c", "flow", "--explain", "--color", "always",
+    ]) == 0
+    styled = re.sub(r"\033\[[0-9;]*m", "", capsys.readouterr().out)
+    assert "q = 1 - 1/T" in styled
+    assert "HYFRAN u" in styled
 
 
 def test_version_and_completion(capsys: pytest.CaptureFixture[str]) -> None:

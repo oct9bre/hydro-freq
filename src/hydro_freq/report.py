@@ -19,6 +19,14 @@ from hydro_freq.data import AMSData
 from hydro_freq.diagnostics import GOFResult
 from hydro_freq.estimation import Fit, log_likelihood_for_fit
 from hydro_freq.plotting_positions import plotting_positions
+from hydro_freq.style import (
+    Report as TextReport,
+    Style,
+    bar,
+    clamp_width,
+    pack_chunks,
+    range_bar,
+)
 from hydro_freq.uncertainty import BootstrapCIResult
 
 
@@ -325,115 +333,179 @@ def _explain_terms(report: AnalysisReport) -> list[str]:
     return list(dict.fromkeys(terms))
 
 
-def format_report_polished(report: AnalysisReport, fingerprint: str) -> str:
+def format_report_polished(
+    report: AnalysisReport,
+    fingerprint: str,
+    *,
+    style: Style | None = None,
+    width: int = 80,
+    bars: bool = True,
+) -> str:
     """Return the default, reader-friendly text rendering of ``report``.
 
     The complete technical rendering remains available through
     :func:`format_report_text` (the CLI's ``--verbose`` mode).  This view keeps
     every caveat visible and always prints the full fingerprint; it never
-    changes a fitted value, estimator, or setting.
+    changes a fitted value, estimator, or setting.  Styling is optional and
+    defaults to plain, so callers outside the CLI need no terminal.
     """
-    dataset = report.dataset
-    fit = report.fit
+    s = style if style is not None else Style.plain()
+    r = TextReport(s, clamp_width(width))
+    dataset, fit = report.dataset, report.fit
     family = _FAMILY_LABELS.get(fit["distribution"], fit["distribution"])
     method = _METHOD_LABELS.get(fit["method"], fit["method"])
     name = dataset.get("name") or "dataset"
     units = dataset.get("units")
 
-    lines = [
-        "HYDRO-FREQ — Frequency Analysis",
-        "",
-        f"Dataset          {name}",
-        f"Observations     {dataset['active_count']} "
-        f"(imported {dataset['imported_count']}, excluded {dataset['excluded_count']})",
-        f"Distribution     {family}",
-        f"Estimator        {method}",
-    ]
+    title = (
+        f"{s.title('HYDRO-FREQ')} {s.muted(s.dash())} "
+        f"{s.strong('Frequency Analysis')}"
+    )
+    subtitle = (
+        f"{s.accent(family)} {s.muted(s.bullet())} {method} "
+        f"{s.muted(s.bullet())} "
+        f"{s.muted(str(dataset['active_count']) + ' observations')}"
+    )
+    r.header(title, s.muted(name), subtitle)
+
+    r.section("Dataset")
+    counts = (
+        f"{s.strong(str(dataset['active_count']))} active"
+        f"  {s.muted(s.bullet())}  {dataset['imported_count']} imported"
+        f"  {s.muted(s.bullet())}  {dataset['excluded_count']} excluded"
+    )
+    r.kv("Observations", counts)
+    if units:
+        r.kv("Units", units)
     if dataset.get("period"):
-        lines.append(f"Period           {dataset['period']}")
+        r.kv("Period", dataset["period"])
     if dataset.get("source"):
-        lines.append(f"Source           {dataset['source']}")
+        r.kv("Source", dataset["source"])
 
-    lines.extend(
-        [
-            "",
-            "PARAMETERS",
-            f"Location         {fit['loc']:.4f}",
-            f"Scale            {fit['scale']:.4f}",
-        ]
-    )
+    r.section("Parameters")
+    r.kv("Location", s.strong(f"{fit['loc']:.4f}"))
+    r.kv("Scale", s.strong(f"{fit['scale']:.4f}"))
     if fit["shape"]:
-        lines.append(f"Shape            {fit['shape']:.6g}")
-
-    quantile_header = "Quantile" + (f" ({units})" if units else "")
-    lines.extend(
-        [
-            "",
-            "RETURN PERIODS",
-            f"{'Period':<13} {'Exceedance':>10}   {quantile_header:>10}",
-        ]
-    )
-    for row in report.return_periods.itertuples(index=False):
-        period = f"{row.return_period_years:g} years"
-        exceedance = (1.0 - row.non_exceedance_probability) * 100.0
-        lines.append(
-            f"{period:<13} {exceedance:>9.1f}%   {row.quantile:>10.2f}"
+        r.kv("Shape (xi)", s.strong(f"{fit['shape']:.6g}"))
+    if fit["log_likelihood"] is not None:
+        r.kv("Log-likelihood", f"{fit['log_likelihood']:.4f}")
+    elif fit["log_likelihood_at_estimate"] is not None:
+        r.kv("Log-lik (at est.)", f"{fit['log_likelihood_at_estimate']:.4f}")
+    info = report.information_criteria
+    if info.get("aic") is not None:
+        r.kv(
+            "Fit criteria",
+            f"AIC {info['aic']:.2f}   BIC {info['bic']:.2f}",
         )
 
+    r.section("Return periods")
+    rows = list(report.return_periods.itertuples(index=False))
+    peak = max((row.quantile for row in rows), default=0.0)
+    table_rows = []
+    for row in rows:
+        pct = (1.0 - row.non_exceedance_probability) * 100.0
+        label = f"{row.return_period_years:g} yr"
+        cells = [
+            (label, label),
+            (f"{pct:.1f}%", s.muted(f"{pct:.1f}%")),
+            (f"{row.quantile:.2f}", s.strong(f"{row.quantile:.2f}")),
+        ]
+        if bars:
+            cells.append(("size", bar(row.quantile, peak, 12, s)))
+        table_rows.append(cells)
+    headers = ["Period", "Exceedance", f"Quantile{' (' + units + ')' if units else ''}"]
+    aligns = ["left", "right", "right"]
+    if bars:
+        headers.append("Size")
+        aligns.append("left")
+    r.table(headers, table_rows, aligns)
+
     if report.diagnostics:
-        lines.extend(["", "GOODNESS OF FIT"])
-        for name, result in report.diagnostics.items():
-            label = _STATISTIC_LABELS.get(name, name)
-            extra = ""
-            if result.n_bins is not None:
-                extra = f", {result.n_bins} bins, df={result.degrees_of_freedom}"
-                if result.low_expected_count:
-                    extra += ", expected<5"
-            lines.append(
-                f"  {label:<16} statistic={result.statistic_value:.4f}  "
-                f"p={result.p_value:.4f}{extra}"
+        r.section("Goodness of fit")
+        rows = []
+        for key, result in report.diagnostics.items():
+            label = _STATISTIC_LABELS.get(key, key)
+            p_value = result.p_value
+            p_text = f"{p_value:.4f}"
+            rows.append([
+                (label, label),
+                (f"{result.statistic_value:.4f}", f"{result.statistic_value:.4f}"),
+                (p_text, s.warn(p_text) if p_value < 0.05 else s.strong(p_text)),
+            ])
+        r.table(["Test", "Statistic", "p"], rows, ["left", "right", "right"])
+        first = next(iter(report.diagnostics.values()))
+        r.blank()
+        r.lines.append(
+            "  " + s.muted(
+                f"bootstrap n={first.n_bootstrap}, successful={first.n_successful}, "
+                f"failed={first.n_failed}, seed={first.random_state}"
             )
+        )
 
     if report.quantile_intervals is not None:
         interval = report.quantile_intervals
-        lines.extend(
-            ["", f"UNCERTAINTY ({interval.confidence_level:.0%} bootstrap percentile)"]
+        r.section(
+            f"Uncertainty ({interval.confidence_level:.0%} bootstrap percentile)"
         )
-        lines.append(
-            f"{'Period':<13} {'Estimate':>10} {'Lower':>10} {'Upper':>10}"
-        )
+        show_range = r.width >= 68
+        axis_lo = min(interval.lower)
+        axis_hi = max(interval.upper)
+        dash = "–" if s.unicode else "-"
+        rows = []
         for period, estimate, lower, upper in zip(
             interval.return_periods,
             interval.point_estimates,
             interval.lower,
             interval.upper,
         ):
-            label = f"{period:g} years"
-            lines.append(
-                f"{label:<13} {estimate:>10.2f} "
-                f"{lower:>10.2f} {upper:>10.2f}"
+            label = f"{period:g} yr"
+            span = f"{lower:.2f} {dash} {upper:.2f}"
+            cells = [
+                (label, label),
+                (f"{estimate:.2f}", s.strong(f"{estimate:.2f}")),
+                (span, span),
+            ]
+            if show_range:
+                cells.append(
+                    ("range", range_bar(axis_lo, axis_hi, lower, estimate, upper, s))
+                )
+            rows.append(cells)
+        headers = ["Period", "Estimate", "Interval"] + (["Range"] if show_range else [])
+        aligns = ["left", "right", "right"] + (["left"] if show_range else [])
+        r.table(headers, rows, aligns)
+        r.blank()
+        r.lines.append(
+            "  " + s.muted(
+                f"percentile intervals, refit={interval.estimator}, "
+                f"n={interval.n_bootstrap}, seed={interval.random_state}"
             )
+        )
 
     if report.plotting_positions is not None:
-        lines.extend(
-            ["", "PLOTTING POSITIONS", "  use --verbose for the full empirical table."]
-        )
+        r.section("Plotting positions")
+        r.lines.append("  " + s.muted("full empirical table: run with --verbose"))
+
     if report.distribution_comparison is not None:
-        count = len(report.distribution_comparison)
-        lines.extend(
-            [
-                "",
-                "MODEL COMPARISON",
-                f"  {count} families compared with {fit['method']}; "
-                "use --verbose for the full table.",
-            ]
+        r.section("Model comparison")
+        r.lines.append(
+            "  " + s.muted(
+                f"{len(report.distribution_comparison)} families compared with "
+                f"{fit['method']}; full table: --verbose"
+            )
         )
 
-    lines.extend(["", f"Methodology: {family} — {method}"])
     if report.warnings:
-        lines.extend(["", "NOTES"])
-        lines.extend(f"  - {warning}" for warning in report.warnings)
-    lines.extend(["", "LEARN MORE"])
-    lines.extend(f"  hydro-freq explain {term}" for term in _explain_terms(report))
-    lines.extend(["", f"Analysis fingerprint: {fingerprint}"])
-    return "\n".join(lines)
+        r.section("Notes")
+        for warning in report.warnings:
+            r.note(warning)
+
+    r.section("Learn more")
+    chunks = [
+        s.muted("hydro-freq explain") + " " + s.accent(term)
+        for term in _explain_terms(report)
+    ]
+    r.lines.extend("  " + line for line in pack_chunks(chunks, r.width))
+
+    r.blank()
+    r.lines.append("  " + s.muted(f"fingerprint  {fingerprint}"))
+    return r.render()

@@ -144,6 +144,16 @@ def test_completion_offers_explain_terms() -> None:
         assert ("-l 'list'" if shell == "fish" else "--list") in script
 
 
+def test_new_style_flags_keep_the_fast_path(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    code, out, _ = _run_cli(
+        ["--ascii", "--color", "always", "explain", "ams"], capsys
+    )
+    assert code == 0
+    assert "Annual Maximum Series" in out
+
+
 def test_explain_does_not_import_the_numerical_engine() -> None:
     code = (
         "import sys; import hydro_freq.cli as cli; "

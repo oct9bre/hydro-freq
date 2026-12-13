@@ -80,10 +80,10 @@ def test_text_report_contains_core_sections() -> None:
 def test_polished_report_keeps_caveats_and_full_fingerprint() -> None:
     report = build_report(DATA, method_of_moments(SAMPLE), return_periods=[2.0, 100.0])
     text = format_report_polished(report, "abc123full")
-    assert text.startswith("HYDRO-FREQ — Frequency Analysis")
+    assert text.startswith("  HYDRO-FREQ — Frequency Analysis")
     assert "Method of Moments" in text
     assert "Quantile (m3/s)" in text
-    assert "Analysis fingerprint: abc123full" in text
+    assert "fingerprint  abc123full" in text
     assert "do not maximise the likelihood" in text
     assert "hydro-freq explain aic" in text
     assert "hydro-freq explain return-period" in text

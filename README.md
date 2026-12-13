@@ -306,7 +306,9 @@ Conventions:
 - `-o FILE` writes the report/JSON to a file; `-q` suppresses stdout.
 - `-f/--format {text,json,csv}` (`csv` emits only the return-period table).
 - Colour is off by default, `auto` only on a TTY, honours `NO_COLOR`, and never
-  appears in JSON. Use `--color always|never` to override.
+  appears in JSON, CSV or files written with `-o`. Use `--color always|never`
+  to override for stdout only. `--ascii` swaps box-drawing glyphs for ASCII;
+  `--no-bars` drops the proportional `Size` column.
 - `--explain` adds plain-language notes to text output.
 - Text output defaults to a short, polished summary with the full fingerprint
   and all caveats. `-V` / `--verbose` prints the complete technical report

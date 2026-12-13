@@ -14,6 +14,8 @@ import re
 import textwrap
 from dataclasses import dataclass
 
+from hydro_freq.style import Style, ljust
+
 
 @dataclass(frozen=True)
 class Explanation:
@@ -582,20 +584,24 @@ def suggest(term: str) -> str | None:
     return _BY_KEY[close[0]].term if close else None
 
 
-def format_index(width: int = 88) -> str:
+def format_index(width: int = 88, *, style: Style | None = None) -> str:
     """Render a compact list of terms and their one-line summaries."""
-    lines = ["Available terms (try 'hydro-freq explain <term>'):", ""]
+    s = style if style is not None else Style.plain()
+    lines = [s.section("Available terms (try 'hydro-freq explain <term>'):"), ""]
     for entry in _TERMS:
         summary = textwrap.shorten(entry.one_line, width=width - 24, placeholder="...")
-        lines.append(f"  {entry.term:<20} {summary}")
+        lines.append(f"  {s.accent(ljust(entry.term, 20))} {summary}")
     lines.append("")
     lines.append("Aliases such as u, alpha, k and T are accepted too.")
     return "\n".join(lines)
 
 
-def format_term(entry: Explanation, width: int = 88) -> str:
+def format_term(
+    entry: Explanation, width: int = 88, *, style: Style | None = None
+) -> str:
     """Render one explanation as wrapped plain text."""
-    lines = [entry.term, "=" * len(entry.term), "", entry.title, ""]
+    s = style if style is not None else Style.plain()
+    lines = [s.title(entry.term), s.muted("=" * len(entry.term)), "", entry.title, ""]
     for paragraph in entry.text.split("\n\n"):
         lines.extend(textwrap.wrap(paragraph, width=width) or [""])
         lines.append("")

@@ -80,15 +80,27 @@ GEV + maximum likelihood. The parameter `xi` is the tail shape.
 ## What the fit says
 
 ```text
-Distribution: gev        Estimator: mle        n = 69
-loc: 43.8002   scale: 14.5090   shape (xi): 0.255857
-maximised log-likelihood: -303.5931
-AIC: 613.19    BIC: 619.89
+  HYDRO-FREQ — Frequency Analysis                                        my_data
+  GEV · Maximum Likelihood · 69 observations
 
-T (years)      q        quantile (mm)
-10           0.90            87.95
-50           0.98           140.98
-100          0.99           171.08
+  DATASET ────────────────────────────────────────────────────────────────────
+  Observations     69 active  ·  69 imported  ·  0 excluded
+
+  PARAMETERS ─────────────────────────────────────────────────────────────────
+  Location         43.8002
+  Scale            14.5090
+  Shape (xi)       0.255857
+  Log-likelihood   -303.5931
+  Fit criteria     AIC 613.19   BIC 619.89
+
+  RETURN PERIODS ─────────────────────────────────────────────────────────────
+  Period   Exceedance   Quantile   Size
+  ──────   ──────────   ────────   ────
+  10 yr         10.0%      87.95   ██████▏
+  50 yr          2.0%     140.98   █████████▉
+  100 yr         1.0%     171.08   ████████████
+
+  fingerprint  8e9321b2485b803a9164469bad82517e9004dd0e4fee921154ffeb160cfb9dc0
 ```
 
 `q = 1 - 1/T`. Quantile = `loc + scale * reduced_variate`.
