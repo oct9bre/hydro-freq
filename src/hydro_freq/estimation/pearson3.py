@@ -21,6 +21,18 @@ from hydro_freq.distributions.base import validate_parameters
 
 SKEW_BOUND = 10.0
 ZERO_TOLERANCE = 1e-10
+MLE_SKEW_BOUND = 2.0
+""" Interior skewness limit for Pearson III MLE.
+
+For ``|gamma| >= 2`` the Pearson III density is unbounded at its support
+edge, so the likelihood has no finite maximum.  MLE therefore searches only
+for an interior local maximum with ``|gamma| < 2``.  Other estimators keep
+the wider ``SKEW_BOUND`` used for validation.
+"""
+MLE_START_SKEWS = (-1.9, -1.0, -0.5, 0.0, 0.5, 1.0, 1.9)
+""" Starting skews for the multi-start interior search."""
+FEASIBILITY_MARGIN = 1e-3
+""" How far inside the support a MoM start is nudged, as a fraction of scale."""
 
 
 @dataclass(frozen=True)
@@ -83,28 +95,84 @@ def method_of_moments(values: Sequence[Any]) -> Pearson3Fit:
     )
 
 
+def _feasible_start(x: np.ndarray, start: Pearson3Fit) -> np.ndarray:
+    """Return a MoM-based start whose support contains every observation.
+
+    Pearson III support is ``x > loc - 2 * scale / gamma`` for positive skew
+    and ``x < loc - 2 * scale / gamma`` for negative skew.  MoM can place the
+    edge inside the sample, which makes the log-likelihood non-finite at the
+    start and stalls a gradient optimiser.  Nudge ``loc`` just outside the
+    extreme observation, leaving scale and skew at their MoM values.
+    """
+    loc, scale, gamma = float(start.loc), float(start.scale), float(start.shape)
+    if abs(gamma) > ZERO_TOLERANCE:
+        edge = loc - 2.0 * scale / gamma
+        gap = FEASIBILITY_MARGIN * scale
+        if gamma > 0 and x.min() <= edge:
+            loc = float(x.min()) + gap
+        elif gamma < 0 and x.max() >= edge:
+            loc = float(x.max()) - gap
+    return np.array([loc, np.log(scale), gamma], dtype=float)
+
+
 def maximum_likelihood(values: Sequence[Any]) -> Pearson3Fit:
-    """Fit Pearson III by MLE over ``(loc, log(scale), skew)``."""
+    """Fit Pearson III by interior MLE over ``(loc, log(scale), skew)``.
+
+    The likelihood is unbounded at the support edge for ``|skew| >= 2``, so
+    this searches for an interior local maximum with ``|skew| < 2`` using
+    multi-start Nelder-Mead, which tolerates the sharp support boundary.  The
+    method-of-moments fit is nudged into a feasible start if MoM excludes a
+    data point.  A result is accepted only if it is finite, beats that feasible
+    start and is not on the skewness boundary; otherwise ``RuntimeError`` is
+    raised rather than reporting a stalled optimiser as convergence.
+    """
     x = validate_ams(values)
     start = method_of_moments(x)
+    x0 = _feasible_start(x, start)
 
     def negative_log_likelihood(theta: np.ndarray) -> float:
         loc, log_scale, gamma = float(theta[0]), float(theta[1]), float(theta[2])
-        if abs(gamma) >= SKEW_BOUND:
+        if abs(gamma) >= MLE_SKEW_BOUND:
             return 1e100
         value = _log_likelihood_array(x, loc, float(np.exp(log_scale)), gamma)
         return -value if np.isfinite(value) else 1e100
 
-    result = minimize(
-        negative_log_likelihood,
-        x0=np.array([start.loc, np.log(start.scale), start.shape]),
-        method="L-BFGS-B",
-        bounds=[(None, None), (-20.0, 20.0), (-SKEW_BOUND + 0.1, SKEW_BOUND - 0.1)],
-        options={"maxiter": 2000, "ftol": 1e-11},
-    )
-    if not result.success:
-        raise RuntimeError(f"Pearson III MLE optimiser failed: {result.message}")
-    loc, scale, gamma = float(result.x[0]), float(np.exp(result.x[1])), float(result.x[2])
+    start_value = negative_log_likelihood(x0)
+    best: Any = None
+    for gamma0 in dict.fromkeys((*MLE_START_SKEWS, float(start.shape))):
+        trial = x0.copy()
+        trial[2] = gamma0
+        if abs(gamma0) >= MLE_SKEW_BOUND:
+            continue
+        result = minimize(
+            negative_log_likelihood,
+            x0=trial,
+            method="Nelder-Mead",
+            options={"maxiter": 20000, "xatol": 1e-10, "fatol": 1e-10},
+        )
+        if not np.isfinite(result.fun) or result.fun >= 1e90:
+            continue
+        if best is None or result.fun < best.fun:
+            best = result
+
+    if best is None:
+        raise RuntimeError(
+            "Pearson III MLE found no finite interior likelihood with |skew| < 2."
+        )
+    loc = float(best.x[0])
+    scale = float(np.exp(best.x[1]))
+    gamma = float(best.x[2])
+    likelihood = -float(best.fun)
+    if not np.isfinite(likelihood) or likelihood <= -start_value + 1e-6:
+        raise RuntimeError(
+            "Pearson III MLE did not improve on the feasible method-of-moments "
+            "start; no interior maximum was found."
+        )
+    if abs(gamma) >= MLE_SKEW_BOUND - 1e-4:
+        raise RuntimeError(
+            "Pearson III MLE reached the |skew| = 2 boundary, where the "
+            "likelihood is unbounded; no interior maximum exists."
+        )
     validate_parameters(loc, scale)
     return Pearson3Fit(
         loc=loc,
@@ -112,9 +180,9 @@ def maximum_likelihood(values: Sequence[Any]) -> Pearson3Fit:
         shape=gamma,
         method="mle",
         sample_size=x.size,
-        converged=bool(result.success),
-        optimiser_message=str(result.message),
-        log_likelihood=_log_likelihood_array(x, loc, scale, gamma),
+        converged=bool(best.success),
+        optimiser_message=str(best.message),
+        log_likelihood=likelihood,
     )
 
 

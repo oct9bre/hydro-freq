@@ -227,15 +227,20 @@ The table is appended to the normal report:
 ```text
 Distribution comparison (AIC/BIC only when the estimator is MLE):
      family method  n_parameters       loc     scale     shape  log_likelihood likelihood_label       aic       bic  ks_statistic  ad_statistic  chi2_statistic  chi2_n_bins  chi2_df
-      gamma    mle             2  0.000000  7.772463  4.117100      -40.910932        maximised 85.821864 86.427034      0.114257      0.184152             2.6            9        6
-        gev    mle             3 24.360154 12.209888  0.041708      -41.128743        maximised 88.257486 89.165241      0.122632      0.202466             2.6            9        5
-     gumbel    mle             2 24.636922 12.453431  0.000000      -41.132451        maximised 86.264902 86.870072      0.122896      0.207438             2.6            9        6
-  lognormal    mle             2  0.000000 28.202291  0.515214      -40.951693        maximised 85.903385 86.508555      0.118623      0.188350             2.6            9        6
- lognormal3    mle             3  3.775132 23.782868  0.609926      -40.934867        maximised 87.869734 88.777489      0.124670      0.194559             2.6            9        5
-logpearson3    mle             3  1.450284  0.272094 -1.522085      -40.729203        maximised 87.458407 88.366162      0.139490      0.252562             0.8            9        5
-     normal    mle             2 32.000000 15.491933  0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191             2.6            9        6
-   pearson3    mle             3 32.000000 15.491933  0.419089      -41.311126        maximised 88.622251 89.530006      0.127875      0.217314             2.6            9        5
+      gamma    mle           2.0  0.000000  7.772463  4.117100      -40.910932        maximised 85.821864 86.427034      0.114257      0.184152             2.6          9.0      6.0
+        gev    mle           3.0 24.360154 12.209888  0.041708      -41.128743        maximised 88.257486 89.165241      0.122632      0.202466             2.6          9.0      5.0
+     gumbel    mle           2.0 24.636922 12.453431  0.000000      -41.132451        maximised 86.264902 86.870072      0.122896      0.207438             2.6          9.0      6.0
+  lognormal    mle           2.0  0.000000 28.202291  0.515214      -40.951693        maximised 85.903385 86.508555      0.118623      0.188350             2.6          9.0      6.0
+ lognormal3    mle           3.0  3.775132 23.782868  0.609926      -40.934867        maximised 87.869734 88.777489      0.124670      0.194559             2.6          9.0      5.0
+logpearson3    mle           3.0  1.450284  0.272094 -1.509085      -40.729203        maximised 87.458407 88.366162      0.139490      0.252562             0.8          9.0      5.0
+     normal    mle           2.0 32.000000 15.491933  0.000000      -41.592580        maximised 87.185160 87.790330      0.140697      0.271191             2.6          9.0      6.0
+   pearson3    mle           NaN       NaN       NaN       NaN             NaN           failed       NaN       NaN           NaN           NaN             NaN          NaN      NaN
 ```
+
+`pearson3` shows `failed` with missing statistics: on this small sample the
+likelihood keeps rising towards `|skew| = 2`, so there is no interior maximum.
+The other seven families are still compared; no number is invented for the
+failed one.
 
 Lower AIC/BIC is better, but **AIC/BIC are comparable only when every model
 was fitted by MLE on the same sample**. With ten observations the differences
@@ -475,7 +480,7 @@ print(result.fingerprint)
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
 <!-- BEGIN GENERATED FACTS -->
-Run `python3 -m pytest` at any time: 614 automated tests
+Run `python3 -m pytest` at any time: 622 automated tests
 cover every module used above, including execution of all twelve tutorial
 notebooks. Verified reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 Provenance and deliberate differences: `docs/decisions.md`.

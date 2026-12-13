@@ -60,8 +60,12 @@ def test_log_likelihood_matches_scipy() -> None:
 
 def test_fit_dispatch_and_validation() -> None:
     assert set(PEARSON3_ESTIMATORS) == {"mom", "mle", "pwm"}
-    for method in PEARSON3_ESTIMATORS:
+    for method in ("mom", "pwm"):
         assert fit_pearson3(SAMPLE, method).method == method
+    # This small sample has no interior Pearson III MLE; rejection is the
+    # correct behaviour, not a silently stalled optimiser result.
+    with pytest.raises(RuntimeError, match="no interior maximum|skew"):
+        fit_pearson3(SAMPLE, "mle")
     with pytest.raises(ValueError, match="Unknown estimator"):
         fit_pearson3(SAMPLE, "normal")
     for estimator in (method_of_moments, maximum_likelihood, probability_weighted_moments):

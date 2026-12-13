@@ -64,9 +64,35 @@ def compare_distributions(
     """
     x = validate_ams(values, label="values")
     rows: list[dict[str, Any]] = []
+    failures: dict[str, str] = {}
 
     for family in distributions.available_families():
-        fit = fit_distribution(x, family, estimator)
+        try:
+            fit = fit_distribution(x, family, estimator)
+        except (ValueError, RuntimeError, FloatingPointError) as exc:
+            # Keep the family visible with honest missing values.  No statistic
+            # is invented and the other families still get a full comparison.
+            failures[family] = str(exc)
+            rows.append(
+                {
+                    "family": family,
+                    "method": estimator,
+                    "n_parameters": None,
+                    "loc": np.nan,
+                    "scale": np.nan,
+                    "shape": np.nan,
+                    "log_likelihood": np.nan,
+                    "likelihood_label": "failed",
+                    "aic": np.nan,
+                    "bic": np.nan,
+                    "ks_statistic": np.nan,
+                    "ad_statistic": np.nan,
+                    "chi2_statistic": np.nan,
+                    "chi2_n_bins": np.nan,
+                    "chi2_df": np.nan,
+                }
+            )
+            continue
         loglik = log_likelihood_for_fit(x, fit)
         maximised = estimator == "mle" and fit.log_likelihood is not None
         k = fit.n_parameters
@@ -91,6 +117,9 @@ def compare_distributions(
             }
         )
 
-    return pd.DataFrame(rows, columns=list(COLUMNS)).sort_values("family").reset_index(
+    table = pd.DataFrame(rows, columns=list(COLUMNS)).sort_values("family").reset_index(
         drop=True
     )
+    if failures:
+        table.attrs["failures"] = failures
+    return table

@@ -91,10 +91,24 @@ def _raw_gof(x: np.ndarray, fit: Any, n_bins: int | None) -> dict[str, Any]:
     }
 
 
+def _failed_evidence(task: tuple[Any, ...], message: str) -> dict[str, Any]:
+    """Return an honest all-missing evidence row for a failed family fit."""
+    x, family, estimator, longest, n_bootstrap, random_state, n_bins = task
+    row: dict[str, Any] = {"family": family}
+    for column in COLUMNS:
+        if column != "family":
+            row[column] = None
+    row["error"] = message
+    return row
+
+
 def _family_evidence(task: tuple[Any, ...]) -> dict[str, Any]:
     """Compute one family's evidence; usable both serially and in workers."""
     x, family, estimator, longest, n_bootstrap, random_state, n_bins = task
-    fit = fit_distribution(x, family, estimator)
+    try:
+        fit = fit_distribution(x, family, estimator)
+    except (ValueError, RuntimeError, FloatingPointError) as exc:
+        return _failed_evidence(task, str(exc))
     loglik = log_likelihood_for_fit(x, fit)
     maximised = estimator == "mle" and fit.log_likelihood is not None
     k = fit.n_parameters
@@ -229,10 +243,12 @@ def model_selection_report(
     notes = _build_notes(x.size, estimator, frame, longest, n_bootstrap)
     if failed_gof:
         notes.append(
-            "Bootstrap goodness-of-fit was unavailable for: " + "; ".join(failed_gof)
+            "Fitting or bootstrap goodness-of-fit was unavailable for: "
+            + "; ".join(failed_gof)
         )
         notes.append(
-            "Those families still appear in the likelihood and quantile comparison."
+            "Those families remain in the table with missing values; no statistic "
+            "was invented for them."
         )
     settings = {
         "sample_size": x.size,
