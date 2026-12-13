@@ -5,6 +5,17 @@ Keep a Changelog; versions use semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- Pearson III and log-Pearson III MLE no longer report the method-of-moments
+  start as a converged maximum. The optimiser now uses a feasible start and a
+  bounded multi-start interior search, and raises `RuntimeError` when no
+  interior maximum exists (`|skew| >= 2` has an unbounded likelihood). Log-
+  Pearson III now reaches the optimum on the Penobscot and HYFRAN series;
+  cross-family comparison keeps a failed family visible with missing statistics
+  (`NaN` in text, `null` in JSON) instead of failing the whole analysis. No
+  fitted value for other families changes.
+
 ### Changed
 
 - Text reports now use a role-based editorial style layer: section rules,

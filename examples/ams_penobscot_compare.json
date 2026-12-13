@@ -98,21 +98,21 @@
       "shape": 0.7960715387697419
     },
     {
-      "ad_statistic": 0.2047258126276752,
-      "aic": 342.91520060879446,
-      "bic": 347.11879275378095,
-      "chi2_df": 6,
-      "chi2_n_bins": 10,
-      "chi2_statistic": 4.666666666666666,
+      "ad_statistic": 0.2799415586368035,
+      "aic": 340.76757397904504,
+      "bic": 344.9711661240315,
+      "chi2_df": 6.0,
+      "chi2_n_bins": 10.0,
+      "chi2_statistic": 5.999999999999999,
       "family": "logpearson3",
-      "ks_statistic": 0.08167224756365282,
+      "ks_statistic": 0.10997157476118236,
       "likelihood_label": "maximised",
-      "loc": 2.3994964114026796,
-      "log_likelihood": -168.45760030439723,
+      "loc": 2.39949641250682,
+      "log_likelihood": -167.38378698952252,
       "method": "mle",
-      "n_parameters": 3,
-      "scale": 0.12573547299521007,
-      "shape": 0.8496332714547957
+      "n_parameters": 3.0,
+      "scale": 0.14098366775642074,
+      "shape": 1.5733289015122254
     },
     {
       "ad_statistic": 1.5664736121825662,
@@ -132,21 +132,21 @@
       "shape": 0.0
     },
     {
-      "ad_statistic": 0.3525174620367437,
-      "aic": 344.18402913193705,
-      "bic": 348.38762127692354,
-      "chi2_df": 6,
-      "chi2_n_bins": 10,
-      "chi2_statistic": 3.9999999999999996,
+      "ad_statistic": NaN,
+      "aic": NaN,
+      "bic": NaN,
+      "chi2_df": NaN,
+      "chi2_n_bins": NaN,
+      "chi2_statistic": NaN,
       "family": "pearson3",
-      "ks_statistic": 0.08960985733192195,
-      "likelihood_label": "maximised",
-      "loc": 262.52548,
-      "log_likelihood": -169.09201456596853,
+      "ks_statistic": NaN,
+      "likelihood_label": "failed",
+      "loc": NaN,
+      "log_likelihood": NaN,
       "method": "mle",
-      "n_parameters": 3,
-      "scale": 86.33098621957784,
-      "shape": 1.435014162006195
+      "n_parameters": NaN,
+      "scale": NaN,
+      "shape": NaN
     }
   ],
   "fit": {

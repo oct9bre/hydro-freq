@@ -77,14 +77,21 @@ with low expected counts.
 
 | Family | AIC | BIC | loglik | KS `D` |
 |---|---|---|---|---|
+| log-Pearson III | 340.77 | 345.55 | -167.384 | 0.083 |
 | lognormal3 | 341.27 | 345.48 | -167.636 | 0.085 |
 | GEV | 342.36 | 346.56 | -168.179 | 0.070 |
-| log-Pearson III | 342.92 | 347.12 | -168.458 | 0.082 |
-| Pearson III | 344.18 | 348.39 | -169.092 | 0.090 |
+| Pearson III | — | — | — | — |
 | Gumbel | 344.42 | 347.22 | -170.208 | 0.119 |
 | log-normal | 346.27 | 349.07 | -171.133 | 0.137 |
 | Gamma | 349.05 | 351.85 | -172.526 | 0.153 |
 | Normal | 356.63 | 359.43 | -176.314 | 0.184 |
+
+The MLE fix changes two rows: log-Pearson III now reaches its interior optimum
+(AIC 340.77, ahead of lognormal3) instead of stopping at the MoM start, and
+Pearson III has no interior maximum on this series because the likelihood keeps
+rising towards `|skew| = 2`. The comparison reports that family as `failed`
+with missing statistics rather than inventing a number; other families are
+unaffected.
 
 `ams_penobscot_select.json` (fast mode, p-values off) reports ΔAIC=0 for
 lognormal3, 1.09 for GEV, 1.64 for log-Pearson III and 3.14 for Gumbel —

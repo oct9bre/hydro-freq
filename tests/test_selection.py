@@ -38,7 +38,11 @@ def test_report_structure_and_deltas() -> None:
     assert list(result.rows["family"]) == available_families()
     assert result.rows["delta_aic"].min() == pytest.approx(0.0)
     assert result.rows["delta_bic"].min() == pytest.approx(0.0)
-    assert np.isfinite(result.rows["longest_quantile"]).all()
+    # Pearson III MLE has no interior maximum on this short sample.  It must
+    # stay visible with an honest missing quantile, never an invented number.
+    failed = result.rows.loc[result.rows["longest_quantile"].isna(), "family"].tolist()
+    assert failed == ["pearson3"]
+    assert any("pearson3" in note for note in result.notes)
     assert result.settings["sample_size"] == 10
     assert result.settings["random_state"] == 3
     assert result.settings["longest_period"] == 100.0
@@ -87,9 +91,11 @@ def test_fast_default_reports_raw_statistics_without_p_values() -> None:
     assert result.settings["n_bootstrap"] is None
     assert result.settings["p_values_calibrated"] is False
     assert result.settings["workers"] == 1
-    assert result.rows["ks_statistic"].notna().all()
-    assert result.rows["chi2_statistic"].notna().all()
-    assert result.rows["ks_p_value"].isna().all()
+    fitted = result.rows[result.rows["family"] != "pearson3"]
+    assert fitted["ks_statistic"].notna().all()
+    assert fitted["chi2_statistic"].notna().all()
+    assert fitted["ks_p_value"].isna().all()
+    assert result.rows.loc[result.rows["family"] == "pearson3", "ks_statistic"].isna().all()
     text = format_selection_polished(result, "fp")
     assert "Bootstrap        off (p-values not calibrated)" in text
     assert "GOF p-values are NOT calibrated" in text
@@ -133,7 +139,7 @@ def test_report_is_reproducible_and_json_safe() -> None:
     kwargs = {"n_bootstrap": 100, "random_state": 9, "return_periods": [10, 100]}
     first = model_selection_report(SAMPLE, **kwargs)
     second = model_selection_report(SAMPLE, **kwargs)
-    np.testing.assert_array_equal(first.rows.to_numpy(), second.rows.to_numpy())
+    pd.testing.assert_frame_equal(first.rows, second.rows)
     json.dumps(first.to_dict(), allow_nan=False)
 
 
