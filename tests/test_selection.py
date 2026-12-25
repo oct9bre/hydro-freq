@@ -197,3 +197,29 @@ def test_cli_select_text_json_csv_and_help(
     assert excinfo.value.code == 0
     assert "--bootstrap" in capsys.readouterr().out
     assert "select" in completion_script("bash")
+
+
+def test_small_sample_keeps_ks_and_ad_when_chi_square_is_unavailable() -> None:
+    result = model_selection_report(
+        np.array([10.0, 20.0, 30.0]), estimator="mom", return_periods=[100]
+    )
+    assert len(result.rows) == len(available_families())
+    fitted = result.rows[result.rows["shape"].notna()]
+    assert fitted["ks_statistic"].notna().any()
+    assert fitted["ad_statistic"].notna().any()
+    assert fitted["chi2_statistic"].isna().all()
+    assert any("chi-square" in note or "unavailable" in note for note in result.notes)
+
+
+def test_constant_sample_produces_honest_missing_rows() -> None:
+    result = model_selection_report([5.0] * 10)
+    assert len(result.rows) == len(available_families())
+    assert result.rows["longest_quantile"].isna().all()
+    assert any("unavailable" in note for note in result.notes)
+    text = format_selection(result)
+    assert "Guided model-selection evidence" in text
+
+
+def test_selection_rejects_unknown_estimator() -> None:
+    with pytest.raises(ValueError, match="Unknown estimator"):
+        model_selection_report(SAMPLE, estimator="chi")

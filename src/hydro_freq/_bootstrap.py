@@ -56,23 +56,41 @@ def bootstrap_refits(
     rng = np.random.default_rng(random_state)
     replicates: list[tuple[np.ndarray, Fit]] = []
     failed = 0
+    minimum = int(np.ceil(MIN_SUCCESS_RATE * n_bootstrap))
 
     for _ in range(n_bootstrap):
-        sample = distributions.rvs(rng, fit, fit.sample_size)
-        try:
-            candidate = estimator(sample)
-        except (ValueError, RuntimeError, FloatingPointError):
+        sample = np.asarray(distributions.rvs(rng, fit, fit.sample_size), dtype=float)
+        if not np.all(np.isfinite(sample)):
             failed += 1
-            continue
-        if not (np.isfinite(candidate.loc) and np.isfinite(candidate.scale)):
-            failed += 1
-            continue
-        if candidate.scale <= 0:
-            failed += 1
-            continue
-        replicates.append((sample, candidate))
+        else:
+            try:
+                candidate = estimator(sample)
+            except (ValueError, RuntimeError, TypeError, ArithmeticError):
+                failed += 1
+            else:
+                try:
+                    loc = float(candidate.loc)
+                    scale = float(candidate.scale)
+                    shape = float(candidate.shape)
+                except (TypeError, ValueError):
+                    failed += 1
+                else:
+                    if not (
+                        np.isfinite(loc) and np.isfinite(scale) and np.isfinite(shape)
+                    ) or scale <= 0:
+                        failed += 1
+                    else:
+                        replicates.append((sample, candidate))
+        # Once the failure rate exceeds the allowed budget, no continuation can
+        # reach the minimum success rate.  Stop rather than paying for more
+        # expensive refits whose result is already known to be unusable.
+        if n_bootstrap - failed < minimum:
+            break
 
-    return BootstrapRefits(replicates=replicates, n_failed=failed)
+    # Replicates not attempted after an early stop are accounted as failed so
+    # that n_successful + n_failed always equals n_bootstrap.
+    n_failed = n_bootstrap - len(replicates)
+    return BootstrapRefits(replicates=replicates, n_failed=n_failed)
 
 
 def ensure_enough_successes(

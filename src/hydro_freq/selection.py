@@ -30,7 +30,11 @@ from hydro_freq.diagnostics import (
     kolmogorov_smirnov_statistic,
 )
 from hydro_freq.distributions import available_families, ppf
-from hydro_freq.estimation import fit_distribution, log_likelihood_for_fit
+from hydro_freq.estimation import (
+    ESTIMATORS,
+    fit_distribution,
+    log_likelihood_for_fit,
+)
 from hydro_freq.report import _FAMILY_LABELS, _METHOD_LABELS, _to_jsonable
 from hydro_freq.style import Report as TextReport, Style, clamp_width, pack_chunks
 
@@ -75,20 +79,53 @@ def _validate_workers(workers: int) -> None:
 
 def _raw_gof(x: np.ndarray, fit: Any, n_bins: int | None) -> dict[str, Any]:
     """Statistics without p-values: no bootstrap, no simulation, no refits."""
-    bins = chi_square_bins(x, fit, n_bins=n_bins)
-    return {
-        "ks_statistic": kolmogorov_smirnov_statistic(x, fit),
+    calculation_errors = (
+        ValueError,
+        TypeError,
+        RuntimeError,
+        ArithmeticError,
+    )
+    result: dict[str, Any] = {
+        "ks_statistic": None,
         "ks_p_value": None,
-        "ad_statistic": anderson_darling_statistic(x, fit),
+        "ad_statistic": None,
         "ad_p_value": None,
-        "chi2_statistic": chi_square_statistic(x, fit, n_bins=n_bins),
+        "chi2_statistic": None,
         "chi2_p_value": None,
-        "chi2_df": bins.degrees_of_freedom,
-        "chi2_n_bins": bins.n_bins,
-        "chi2_low_expected_count": bins.low_expected_count,
+        "chi2_df": None,
+        "chi2_n_bins": None,
+        "chi2_low_expected_count": None,
         "n_successful": 0,
         "n_failed": 0,
     }
+    issues: list[str] = []
+    try:
+        ks = float(kolmogorov_smirnov_statistic(x, fit))
+        if not np.isfinite(ks):
+            raise ValueError("KS statistic is not finite.")
+        result["ks_statistic"] = ks
+    except calculation_errors as exc:
+        issues.append(f"KS: {exc}")
+    try:
+        ad = float(anderson_darling_statistic(x, fit))
+        if not np.isfinite(ad):
+            raise ValueError("Anderson-Darling statistic is not finite.")
+        result["ad_statistic"] = ad
+    except calculation_errors as exc:
+        issues.append(f"Anderson-Darling: {exc}")
+    try:
+        bins = chi_square_bins(x, fit, n_bins=n_bins)
+        chi2 = float(chi_square_statistic(x, fit, n_bins=n_bins))
+        if not np.isfinite(chi2):
+            raise ValueError("chi-square statistic is not finite.")
+        result["chi2_statistic"] = chi2
+        result["chi2_df"] = bins.degrees_of_freedom
+        result["chi2_n_bins"] = bins.n_bins
+        result["chi2_low_expected_count"] = bins.low_expected_count
+    except calculation_errors as exc:
+        issues.append(f"chi-square: {exc}")
+    result["issues"] = issues
+    return result
 
 
 def _failed_evidence(task: tuple[Any, ...], message: str) -> dict[str, Any]:
@@ -105,17 +142,50 @@ def _failed_evidence(task: tuple[Any, ...], message: str) -> dict[str, Any]:
 def _family_evidence(task: tuple[Any, ...]) -> dict[str, Any]:
     """Compute one family's evidence; usable both serially and in workers."""
     x, family, estimator, longest, n_bootstrap, random_state, n_bins = task
+    calculation_errors = (
+        ValueError,
+        TypeError,
+        RuntimeError,
+        ArithmeticError,
+    )
     try:
         fit = fit_distribution(x, family, estimator)
-    except (ValueError, RuntimeError, FloatingPointError) as exc:
+    except calculation_errors as exc:
         return _failed_evidence(task, str(exc))
-    loglik = log_likelihood_for_fit(x, fit)
-    maximised = estimator == "mle" and fit.log_likelihood is not None
+
+    issues: list[str] = []
+    try:
+        loglik = float(log_likelihood_for_fit(x, fit))
+        if not np.isfinite(loglik):
+            raise ValueError("log-likelihood is not finite.")
+    except calculation_errors as exc:
+        loglik = None
+        issues.append(f"log-likelihood: {exc}")
+    fitted_loglik = getattr(fit, "log_likelihood", None)
+    maximised = (
+        estimator == "mle" and loglik is not None and fitted_loglik is not None
+    )
     k = fit.n_parameters
-    quantile = ppf(1.0 - 1.0 / longest, fit.loc, fit.scale, fit.shape, family=family)
+
+    try:
+        quantile_value = float(
+            ppf(
+                1.0 - 1.0 / longest,
+                fit.loc,
+                fit.scale,
+                fit.shape,
+                family=family,
+            )
+        )
+        if not np.isfinite(quantile_value):
+            raise ValueError("longest-period quantile is not finite.")
+    except calculation_errors as exc:
+        quantile_value = None
+        issues.append(f"longest-period quantile: {exc}")
 
     if n_bootstrap is None:
         gof_values = _raw_gof(x, fit, n_bins)
+        issues.extend(gof_values.pop("issues", []))
     else:
         try:
             gof = goodness_of_fit(
@@ -139,19 +209,28 @@ def _family_evidence(task: tuple[Any, ...]) -> dict[str, Any]:
                 "n_successful": ks.n_successful,
                 "n_failed": ks.n_failed,
             }
-        except (ValueError, TypeError, RuntimeError) as exc:
+        except calculation_errors as exc:
+            # Keep whatever raw statistics can still be evaluated; p-values
+            # remain explicitly missing rather than being invented.
+            raw = _raw_gof(x, fit, n_bins)
+            raw_issues = raw.pop("issues", [])
             gof_values = {
-                name: None
-                for name in (
-                    "ks_statistic", "ks_p_value", "ad_statistic", "ad_p_value",
-                    "chi2_statistic", "chi2_p_value", "chi2_df", "chi2_n_bins",
-                    "chi2_low_expected_count",
-                )
+                "ks_statistic": raw["ks_statistic"],
+                "ks_p_value": None,
+                "ad_statistic": raw["ad_statistic"],
+                "ad_p_value": None,
+                "chi2_statistic": raw["chi2_statistic"],
+                "chi2_p_value": None,
+                "chi2_df": raw["chi2_df"],
+                "chi2_n_bins": raw["chi2_n_bins"],
+                "chi2_low_expected_count": raw["chi2_low_expected_count"],
+                "n_successful": 0,
+                "n_failed": n_bootstrap,
             }
-            gof_values.update(n_successful=0, n_failed=n_bootstrap)
-            gof_values["error"] = str(exc)
+            issues.append(f"bootstrap goodness-of-fit unavailable: {exc}")
+            issues.extend(raw_issues)
 
-    return {
+    row = {
         "family": family,
         "n_parameters": k,
         "log_likelihood": loglik,
@@ -162,8 +241,11 @@ def _family_evidence(task: tuple[Any, ...]) -> dict[str, Any]:
         **gof_values,
         "shape": fit.shape,
         "longest_period": longest,
-        "longest_quantile": float(quantile),
+        "longest_quantile": quantile_value,
     }
+    if issues:
+        row["error"] = "; ".join(dict.fromkeys(issues))
+    return row
 
 
 def _gather_evidence(
@@ -216,6 +298,10 @@ def model_selection_report(
     recorded in ``settings``; they never affect calculations.
     """
     x = validate_ams(values, label="values")
+    if estimator not in ESTIMATORS:
+        raise ValueError(
+            f"Unknown estimator {estimator!r}; choose from {sorted(ESTIMATORS)}."
+        )
     if n_bootstrap is not None:
         validate_bootstrap_settings(n_bootstrap, random_state)
     _validate_workers(workers)
@@ -306,22 +392,41 @@ def _build_notes(
             f"Sample size n={n} is small; small AIC/BIC differences are not meaningful."
         )
 
-    gev = frame.loc[frame["family"] == "gev"].iloc[0]
-    xi = float(gev["shape"])
-    if abs(xi) < 0.05:
-        notes.append(
-            f"GEV shape xi={xi:.3f} is near zero: Gumbel is the simpler, "
-            "defensible choice unless local rules require GEV."
-        )
-    else:
-        direction = "heavier" if xi > 0 else "bounded"
-        notes.append(
-            f"GEV shape xi={xi:.3f} gives a {direction} tail; compare quantiles "
-            f"at T={longest:.0f} years before deciding."
-        )
-    gumbel_q = float(frame.loc[frame["family"] == "gumbel", "longest_quantile"].iloc[0])
-    gev_q = float(gev["longest_quantile"])
-    if gumbel_q > 0 and abs(gev_q - gumbel_q) / gumbel_q > 0.20:
+    def _finite(value: Any) -> float | None:
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        return number if math.isfinite(number) else None
+
+    gev_rows = frame.loc[frame["family"] == "gev"]
+    gev = gev_rows.iloc[0] if not gev_rows.empty else None
+    xi = _finite(gev["shape"]) if gev is not None else None
+    if xi is not None:
+        if abs(xi) < 0.05:
+            notes.append(
+                f"GEV shape xi={xi:.3f} is near zero: Gumbel is the simpler, "
+                "defensible choice unless local rules require GEV."
+            )
+        else:
+            direction = "heavier" if xi > 0 else "bounded"
+            notes.append(
+                f"GEV shape xi={xi:.3f} gives a {direction} tail; compare quantiles "
+                f"at T={longest:.0f} years before deciding."
+            )
+    gumbel_rows = frame.loc[frame["family"] == "gumbel"]
+    gumbel_q = (
+        _finite(gumbel_rows.iloc[0]["longest_quantile"])
+        if not gumbel_rows.empty
+        else None
+    )
+    gev_q = _finite(gev["longest_quantile"]) if gev is not None else None
+    if (
+        gumbel_q is not None
+        and gev_q is not None
+        and gumbel_q > 0.0
+        and abs(gev_q - gumbel_q) / gumbel_q > 0.20
+    ):
         notes.append(
             f"At T={longest:.0f}, GEV and Gumbel quantiles differ by more than 20%; "
             "the choice materially affects design."

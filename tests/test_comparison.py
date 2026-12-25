@@ -55,3 +55,28 @@ def test_cli_compare_json(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
     assert code == 0
     payload = json.loads(capsys.readouterr().out)
     assert len(payload["distribution_comparison"]) == len(available_families())
+
+
+def test_small_sample_keeps_rows_and_marks_chi_square_unavailable() -> None:
+    table = compare_distributions(np.array([10.0, 20.0, 30.0]))
+    assert list(table.columns) == list(COLUMNS)
+    assert len(table) == len(available_families())
+    assert "statistic_failures" in table.attrs
+    assert table["chi2_statistic"].isna().any()
+    # Other statistics are still evaluated where the fit succeeded.
+    fitted = table[table["loc"].notna()]
+    assert fitted["ks_statistic"].notna().any()
+    assert fitted["ad_statistic"].notna().any()
+
+
+def test_constant_sample_keeps_failed_families_without_aborting() -> None:
+    table = compare_distributions([5.0] * 10)
+    assert len(table) == len(available_families())
+    assert set(table.attrs["failures"]) == set(available_families())
+    assert table["loc"].isna().all()
+    assert (table["likelihood_label"] == "failed").all()
+
+
+def test_unknown_estimator_is_rejected_upfront() -> None:
+    with pytest.raises(ValueError, match="Unknown estimator"):
+        compare_distributions(SAMPLE, estimator="chi")

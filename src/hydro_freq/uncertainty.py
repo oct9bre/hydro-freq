@@ -77,19 +77,40 @@ def bootstrap_quantile_intervals(
 
     periods = np.sort(validate_return_periods(return_periods))
     q = 1.0 - 1.0 / periods
-    point_estimates = distributions.quantiles(q, fit)
+    point_estimates = np.asarray(distributions.quantiles(q, fit), dtype=float)
+    if not np.all(np.isfinite(point_estimates)):
+        raise RuntimeError(
+            "bootstrap quantile intervals: fitted point quantiles are not finite."
+        )
 
     refits = bootstrap_refits(fit, n_bootstrap, random_state)
     ensure_enough_successes(
         refits.replicates, n_bootstrap, context="bootstrap quantile intervals"
     )
 
-    quantiles = np.array(
-        [distributions.quantiles(q, refit) for _, refit in refits.replicates]
+    quantile_rows: list[np.ndarray] = []
+    failed_quantiles = 0
+    for _, refit in refits.replicates:
+        try:
+            row = np.asarray(distributions.quantiles(q, refit), dtype=float)
+        except (ValueError, TypeError, RuntimeError, ArithmeticError):
+            failed_quantiles += 1
+            continue
+        if row.shape != q.shape or not np.all(np.isfinite(row)):
+            failed_quantiles += 1
+            continue
+        quantile_rows.append(row)
+    ensure_enough_successes(
+        quantile_rows,
+        n_bootstrap,
+        context="bootstrap quantile intervals",
     )
+    quantiles = np.asarray(quantile_rows, dtype=float)
     tail = (1.0 - float(level)) / 2.0
     lower = np.quantile(quantiles, tail, axis=0)
     upper = np.quantile(quantiles, 1.0 - tail, axis=0)
+    if not (np.all(np.isfinite(lower)) and np.all(np.isfinite(upper))):
+        raise RuntimeError("bootstrap percentile bounds are not finite.")
     if np.any(lower > upper):
         raise RuntimeError("bootstrap percentile bounds are not ordered.")
 
@@ -102,7 +123,7 @@ def bootstrap_quantile_intervals(
         estimator=fit.method,
         method_label=METHOD_LABEL,
         n_bootstrap=n_bootstrap,
-        n_successful=len(refits.replicates),
-        n_failed=refits.n_failed,
+        n_successful=int(quantiles.shape[0]),
+        n_failed=int(refits.n_failed + failed_quantiles),
         random_state=random_state,
     )

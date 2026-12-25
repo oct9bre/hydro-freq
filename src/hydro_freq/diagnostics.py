@@ -216,29 +216,20 @@ class GOFResult:
     p_value_method: str = P_VALUE_METHOD
 
 
-def _gof_result_from_refits(
+def _observed_gof(
     values: Sequence[Any],
     fit: Fit,
     statistic: str,
-    refits: Any,
-    n_bootstrap: int,
-    random_state: int,
-    *,
-    n_bins: int | None = None,
-) -> GOFResult:
-    """Build one GOF result from an already generated set of bootstrap refits."""
+    n_bins: int | None,
+) -> tuple[float, dict[str, Any]]:
+    """Validate and compute the observed statistic before any refits."""
     statistic_function = _statistic_function(statistic)
     kwargs = {"n_bins": n_bins} if statistic == "chi2" else {}
     observed = float(statistic_function(values, fit, **kwargs))
-    replicate_statistics = np.array(
-        [
-            float(statistic_function(sample, refit, **kwargs))
-            for sample, refit in refits.replicates
-        ]
-    )
-    extreme = int(np.count_nonzero(replicate_statistics >= observed))
-    p_value = (1.0 + extreme) / (1.0 + len(refits.replicates))
-
+    if not np.isfinite(observed):
+        raise ValueError(
+            f"Observed {statistic} statistic is not finite; check the sample and fit."
+        )
     metadata: dict[str, Any] = {}
     if statistic == "chi2":
         bins = chi_square_bins(values, fit, n_bins=n_bins)
@@ -248,14 +239,60 @@ def _gof_result_from_refits(
             "expected_count_per_bin": bins.expected_count_per_bin,
             "low_expected_count": bins.low_expected_count,
         }
+    return observed, metadata
+
+
+def _gof_result_from_refits(
+    values: Sequence[Any],
+    fit: Fit,
+    statistic: str,
+    refits: Any,
+    n_bootstrap: int,
+    random_state: int,
+    *,
+    n_bins: int | None = None,
+    observed: float | None = None,
+    metadata: dict[str, Any] | None = None,
+) -> GOFResult:
+    """Build one GOF result from an already generated set of bootstrap refits."""
+    statistic_function = _statistic_function(statistic)
+    kwargs = {"n_bins": n_bins} if statistic == "chi2" else {}
+    if observed is None or metadata is None:
+        observed, metadata = _observed_gof(values, fit, statistic, n_bins)
+
+    replicate_statistics: list[float] = []
+    failed_statistics = 0
+    for sample, refit in refits.replicates:
+        try:
+            value = float(statistic_function(sample, refit, **kwargs))
+        except (ValueError, TypeError, RuntimeError, ArithmeticError):
+            failed_statistics += 1
+            continue
+        if not np.isfinite(value):
+            failed_statistics += 1
+            continue
+        replicate_statistics.append(value)
+    if not replicate_statistics:
+        raise RuntimeError(
+            f"bootstrap goodness-of-fit: no replicate {statistic} statistic "
+            "could be evaluated."
+        )
+    ensure_enough_successes(
+        replicate_statistics,
+        n_bootstrap,
+        context=f"bootstrap {statistic} statistic",
+    )
+    statistics_array = np.asarray(replicate_statistics, dtype=float)
+    extreme = int(np.count_nonzero(statistics_array >= observed))
+    p_value = (1.0 + extreme) / (1.0 + statistics_array.size)
     return GOFResult(
         statistic=statistic,
         statistic_value=observed,
         p_value=p_value,
         estimator=fit.method,
         n_bootstrap=n_bootstrap,
-        n_successful=len(refits.replicates),
-        n_failed=refits.n_failed,
+        n_successful=int(statistics_array.size),
+        n_failed=int(refits.n_failed + failed_statistics),
         random_state=random_state,
         **metadata,
     )
@@ -280,6 +317,7 @@ def bootstrap_gof_pvalue(
     """
     _statistic_function(statistic)
     validate_bootstrap_settings(n_bootstrap, random_state)
+    observed, metadata = _observed_gof(values, fit, statistic, n_bins)
     refits = bootstrap_refits(fit, n_bootstrap, random_state)
     ensure_enough_successes(
         refits.replicates, n_bootstrap, context="bootstrap goodness-of-fit"
@@ -292,6 +330,8 @@ def bootstrap_gof_pvalue(
         n_bootstrap,
         random_state,
         n_bins=n_bins,
+        observed=observed,
+        metadata=metadata,
     )
 
 
@@ -310,6 +350,9 @@ def goodness_of_fit(
     generating refits separately, without tripling the refit cost.
     """
     validate_bootstrap_settings(n_bootstrap, random_state)
+    prepared = {
+        name: _observed_gof(values, fit, name, n_bins) for name in STATISTICS
+    }
     refits = bootstrap_refits(fit, n_bootstrap, random_state)
     ensure_enough_successes(
         refits.replicates, n_bootstrap, context="bootstrap goodness-of-fit"
@@ -323,6 +366,8 @@ def goodness_of_fit(
             n_bootstrap,
             random_state,
             n_bins=n_bins,
+            observed=prepared[name][0],
+            metadata=prepared[name][1],
         )
         for name in STATISTICS
     }

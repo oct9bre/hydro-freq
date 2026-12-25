@@ -25,11 +25,9 @@ def validate_shape(shape: float) -> float:
 
 def _validated(x: ArrayLike, loc: float, scale: float, shape: float) -> tuple[np.ndarray, bool]:
     loc, scale = validate_parameters(loc, scale)
-    shape = validate_shape(shape)
+    validate_shape(shape)
     scalar_input = np.ndim(x) == 0
     arr = np.asarray(x, dtype=float)
-    if arr.size == 0 or not np.all(arr > loc):
-        raise ValueError("Log-Normal 3P requires values strictly above the threshold loc.")
     return arr, scalar_input
 
 

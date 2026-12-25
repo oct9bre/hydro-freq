@@ -118,6 +118,8 @@ def reduced_variates(q: ArrayLike, fit: Any) -> np.ndarray:
             return -np.log(y)
         return (y ** (-xi) - 1.0) / xi
     quantiles = np.asarray(ppf(q_arr, fit.loc, fit.scale, fit.shape, family=fit.family))
+    if fit.family == "lognormal":
+        return (np.log(quantiles) - np.log(fit.scale)) / fit.shape
     if fit.family == "lognormal3":
         return (np.log(quantiles - fit.loc) - np.log(fit.scale)) / fit.shape
     if fit.family == "logpearson3":
@@ -128,6 +130,8 @@ def reduced_variates(q: ArrayLike, fit: Any) -> np.ndarray:
 def quantiles(q: ArrayLike, fit: Any) -> np.ndarray:
     """Quantiles for probabilities ``q`` under a fitted distribution."""
     reduced = reduced_variates(q, fit)
+    if fit.family == "lognormal":
+        return fit.loc + fit.scale * np.exp(fit.shape * reduced)
     if fit.family == "lognormal3":
         return fit.loc + fit.scale * np.exp(fit.shape * reduced)
     if fit.family == "logpearson3":

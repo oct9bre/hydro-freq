@@ -9,6 +9,10 @@ from scipy.stats import genextreme, gumbel_r
 from hydro_freq.estimation.gev import (
     GEV_ESTIMATORS,
     GEVFit,
+    GUMBEL_SKEW,
+    PWM_SHAPE_BOUNDS,
+    _population_skewness,
+    _support_contains_sample,
     fit_gev,
     log_likelihood,
     maximum_likelihood,
@@ -111,3 +115,66 @@ def test_fit_gev_dispatch_and_unknown() -> None:
 def test_gev_fit_family() -> None:
     fit = GEVFit(loc=0.0, scale=1.0, shape=0.2, method="mle", sample_size=3)
     assert fit.family == "gev"
+
+
+def test_gumbel_population_skewness_is_the_exact_constant() -> None:
+    from scipy.special import zeta
+
+    expected = 12.0 * np.sqrt(6.0) * zeta(3.0) / np.pi**3
+    assert GUMBEL_SKEW == pytest.approx(expected, rel=1e-14)
+    assert _population_skewness(0.0) == pytest.approx(expected, rel=1e-14)
+
+
+@pytest.mark.parametrize("xi", [-0.049, -1e-6, 1e-6, 0.049, 0.05, 0.1])
+def test_population_skewness_is_finite_and_continuous_near_zero(xi: float) -> None:
+    value = _population_skewness(xi)
+    assert np.isfinite(value)
+    if abs(xi) < 1e-5:
+        assert value == pytest.approx(GUMBEL_SKEW, abs=1e-4)
+
+
+def test_population_skewness_is_smooth_through_the_gumbel_limit() -> None:
+    for xi in (-1e-4, -1e-6, 1e-6, 1e-4):
+        value = _population_skewness(xi)
+        assert np.isfinite(value)
+        assert abs(value - GUMBEL_SKEW) < 10.0 * abs(xi)
+        assert (value - GUMBEL_SKEW) * np.sign(xi) > 0.0
+    plus = (_population_skewness(1e-6) - GUMBEL_SKEW) / 1e-6
+    minus = (_population_skewness(-1e-6) - GUMBEL_SKEW) / -1e-6
+    assert plus == pytest.approx(minus, rel=1e-3)
+
+
+@pytest.mark.parametrize("xi", [-0.05, 0.05])
+def test_population_skewness_matches_direct_formula_on_both_sides(xi: float) -> None:
+    from scipy.special import gamma
+
+    g1 = float(gamma(1.0 - xi))
+    g2 = float(gamma(1.0 - 2.0 * xi))
+    g3 = float(gamma(1.0 - 3.0 * xi))
+    direct = np.sign(xi) * (g3 - 3.0 * g1 * g2 + 2.0 * g1**3) / (g2 - g1**2) ** 1.5
+    assert _population_skewness(xi) == pytest.approx(direct, rel=1e-10)
+
+
+@pytest.mark.parametrize(
+    "estimator", [method_of_moments, maximum_likelihood, probability_weighted_moments]
+)
+def test_degenerate_sample_is_rejected(estimator: object) -> None:
+    with pytest.raises((ValueError, RuntimeError)):
+        estimator([5.0] * 10)  # type: ignore[operator]
+
+
+def test_pwm_rejects_l_skewness_outside_the_valid_range() -> None:
+    x = np.array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1000.0])
+    assert PWM_SHAPE_BOUNDS == (-0.9, 1.0)
+    with pytest.raises(ValueError, match="L-moments require xi < 1"):
+        probability_weighted_moments(x)
+    with pytest.raises((ValueError, RuntimeError)):
+        maximum_likelihood(x)
+
+
+def test_sample_support_is_checked_in_both_tail_directions() -> None:
+    # xi > 0 has a lower bound loc - scale/xi; xi < 0 has an upper bound loc + scale/(-xi).
+    assert _support_contains_sample(np.array([3.5, 4.0]), 5.0, 1.0, 0.5)
+    assert not _support_contains_sample(np.array([3.0]), 5.0, 1.0, 0.5)
+    assert _support_contains_sample(np.array([5.0, 6.0]), 5.0, 1.0, -0.5)
+    assert not _support_contains_sample(np.array([7.0]), 5.0, 1.0, -0.5)

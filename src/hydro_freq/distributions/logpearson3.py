@@ -17,11 +17,27 @@ from .pearson3 import validate_skew
 LOG_BASE = 10.0
 
 
-def _positive(x: ArrayLike) -> np.ndarray:
+def _cdf_sf(
+    x: ArrayLike,
+    loc: float,
+    scale: float,
+    shape: float,
+    *,
+    survival: bool,
+) -> float | np.ndarray:
+    loc, scale = validate_parameters(loc, scale)
+    gamma = validate_skew(shape)
+    scalar_input = np.ndim(x) == 0
     arr = np.asarray(x, dtype=float)
-    if arr.size == 0 or not np.all(arr > 0):
-        raise ValueError("Log-Pearson III requires strictly positive values.")
-    return arr
+    positive = arr > 0.0
+    safe = np.where(positive, arr, 1.0)
+    function = pearson3.sf if survival else pearson3.cdf
+    result = np.asarray(
+        function(np.log10(safe), gamma, loc=loc, scale=scale), dtype=float
+    )
+    result = np.where(positive, result, 0.0 if not survival else 1.0)
+    result = np.where(np.isnan(arr), np.nan, result)
+    return float(result) if scalar_input else result
 
 
 def rvs(
@@ -40,23 +56,15 @@ def rvs(
 def cdf(
     x: ArrayLike, loc: float = 0.0, scale: float = 1.0, shape: float = 0.0
 ) -> float | np.ndarray:
-    """Log-Pearson III CDF."""
-    loc, scale = validate_parameters(loc, scale)
-    gamma = validate_skew(shape)
-    scalar_input = np.ndim(x) == 0
-    result = pearson3.cdf(np.log10(_positive(x)), gamma, loc=loc, scale=scale)
-    return float(result) if scalar_input else result
+    """Log-Pearson III CDF (0 at non-positive values, the support boundary)."""
+    return _cdf_sf(x, loc, scale, shape, survival=False)
 
 
 def sf(
     x: ArrayLike, loc: float = 0.0, scale: float = 1.0, shape: float = 0.0
 ) -> float | np.ndarray:
-    """Log-Pearson III survival function."""
-    loc, scale = validate_parameters(loc, scale)
-    gamma = validate_skew(shape)
-    scalar_input = np.ndim(x) == 0
-    result = pearson3.sf(np.log10(_positive(x)), gamma, loc=loc, scale=scale)
-    return float(result) if scalar_input else result
+    """Log-Pearson III survival function (1 at non-positive values)."""
+    return _cdf_sf(x, loc, scale, shape, survival=True)
 
 
 def ppf(

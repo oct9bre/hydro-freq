@@ -160,3 +160,18 @@ def test_cli_stdout_plot_exits_quietly_on_broken_pipe(tmp_path: Path) -> None:
     assert code == 0
     assert "BrokenPipe" not in stderr
     assert "Exception ignored" not in stderr
+
+
+def test_distribution_comparison_skips_failed_families() -> None:
+    from hydro_freq.comparison import compare_distributions
+
+    values = np.array([10.0, 20.0, 30.0])
+    table = compare_distributions(values, estimator="mle")
+    expected = table[
+        table["loc"].notna() & table["scale"].notna() & table["shape"].notna()
+    ]
+    ax = plot_distribution_comparison(values, estimator="mle", return_periods=[2, 10])
+    labels = {line.get_label() for line in ax.lines}
+    assert labels == {f"{family} (mle)" for family in expected["family"]}
+    for line in ax.lines:
+        assert np.all(np.isfinite(line.get_ydata()))

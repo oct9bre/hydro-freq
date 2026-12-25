@@ -60,7 +60,7 @@ def reduced_variates(periods: np.ndarray, fit: Fit) -> np.ndarray:
 
     Extreme-value families use the closed form based on ``-log1p(-1/T)``;
     other families derive the reduced variate from their quantile function.
-    Both give ``(quantile - loc) / scale``.
+    Log families use log-space z-scores rather than ``(quantile - loc) / scale``.
     """
     q = 1.0 - 1.0 / periods
     return distributions.reduced_variates(q, fit)

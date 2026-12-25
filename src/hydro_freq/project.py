@@ -26,9 +26,9 @@ from hydro_freq.analysis import (
 from hydro_freq.comparison import compare_distributions
 from hydro_freq.data import (
     AMSData,
+    _ams_data_from_frame,
     _inclusion_mask,
     _resolve_column,
-    load_ams_csv,
     read_csv_frame,
     validate_ams,
 )
@@ -153,8 +153,10 @@ def load_dataset_csv(
     source: str | None = None,
 ) -> HydrologicalDataset:
     """Load a year-aware AMS from CSV with explicit column selection."""
-    data = load_ams_csv(
-        path,
+    frame, stem = read_csv_frame(path)
+    data = _ams_data_from_frame(
+        frame,
+        stem,
         value_column=value_column,
         inclusion_column=inclusion_column,
         active_marker=active_marker,
@@ -164,7 +166,6 @@ def load_dataset_csv(
         period=period,
         source=source,
     )
-    frame, _ = read_csv_frame(path)
     resolved_year = _resolve_column(frame, year_column, "Year")
     if resolved_year == data.value_column:
         raise ValueError("year_column must differ from value_column.")
@@ -306,6 +307,9 @@ class Project:
         unknown = set(payload) - expected
         if unknown:
             raise ValueError(f"Unknown project keys: {sorted(unknown)}.")
+        missing = expected - set(payload)
+        if missing:
+            raise ValueError(f"Missing project keys: {sorted(missing)}.")
         return cls(
             schema_version=payload["schema_version"],
             engine_version=payload["engine_version"],
@@ -390,4 +394,9 @@ def save_project(project: Project, path: str | Path) -> None:
 def load_project(path: str | Path) -> Project:
     """Read and validate a project from JSON."""
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    return Project.from_dict(payload)
+    if not isinstance(payload, dict):
+        raise ValueError("Project JSON must be an object.")
+    try:
+        return Project.from_dict(payload)
+    except KeyError as exc:
+        raise ValueError(f"Malformed project JSON: missing key {exc}.") from exc

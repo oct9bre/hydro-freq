@@ -41,6 +41,32 @@ def test_round_trip_and_scalar() -> None:
     assert isinstance(ppf(0.5, 5.0, 40.0, 0.5, family="lognormal3"), float)
 
 
-def test_values_below_threshold_rejected() -> None:
-    with pytest.raises(ValueError, match="strictly above the threshold"):
-        ln3_distribution.cdf([4.0, 10.0, 20.0], 5.0, 40.0, 0.5)
+def test_values_at_or_below_threshold_follow_the_support_boundary() -> None:
+    x = np.array([4.0, 5.0, 6.0])
+    lower = cdf(x, 5.0, 40.0, 0.5, family="lognormal3")
+    upper = sf(x, 5.0, 40.0, 0.5, family="lognormal3")
+    assert lower[0] == 0.0 and lower[1] == 0.0
+    assert upper[0] == 1.0 and upper[1] == 1.0
+    assert 0.0 < lower[2] < 1.0
+    np.testing.assert_allclose(lower + upper, 1.0)
+    assert ln3_distribution.cdf(4.0, 5.0, 40.0, 0.5) == 0.0
+    assert ln3_distribution.sf(4.0, 5.0, 40.0, 0.5) == 1.0
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"loc": np.nan, "scale": 40.0, "shape": 0.5},
+        {"loc": 5.0, "scale": 0.0, "shape": 0.5},
+        {"loc": 5.0, "scale": 40.0, "shape": 0.0},
+        {"loc": 5.0, "scale": 40.0, "shape": np.inf},
+    ],
+)
+def test_invalid_parameters_are_still_rejected(kwargs: dict[str, float]) -> None:
+    with pytest.raises(ValueError):
+        ln3_distribution.cdf(10.0, **kwargs)
+
+
+def test_nan_input_remains_nan() -> None:
+    assert np.isnan(ln3_distribution.cdf(np.nan, 5.0, 40.0, 0.5))
+    assert np.isnan(ln3_distribution.sf(np.nan, 5.0, 40.0, 0.5))

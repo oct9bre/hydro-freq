@@ -19,7 +19,7 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 from scipy.optimize import brentq, minimize
-from scipy.special import gammaln
+from scipy.special import gamma, zeta
 from scipy.stats import skew as sample_skew
 
 from hydro_freq.data import validate_ams
@@ -29,9 +29,19 @@ from hydro_freq.distributions.gev import validate_shape
 
 ZERO_TOLERANCE = 1e-10
 SHAPE_BOUNDS = (-0.9, 2.0)
+# L-moments/PWM require a finite mean and positive Gamma(1-xi), so xi < 1.
+PWM_SHAPE_BOUNDS = (-0.9, 1.0)
 # Population skewness needs Gamma(1-3*xi), so xi must stay below 1/3.
 MOM_SHAPE_BOUNDS = (-0.9, 0.32)
-GUMBEL_SKEW = 12.0 * np.sqrt(6.0) / np.pi**2
+GUMBEL_SKEW = 12.0 * np.sqrt(6.0) * zeta(3.0) / np.pi**3
+_SKEW_SERIES_TERMS = 30
+_SKEW_SERIES_COEFFS = tuple(
+    (
+        zeta(n) * (2.0**n - 2.0) / n,
+        zeta(n) * (3.0**n - 3.0 * 2.0**n + 3.0) / n,
+    )
+    for n in range(2, _SKEW_SERIES_TERMS + 1)
+)
 
 
 @dataclass(frozen=True)
@@ -57,7 +67,8 @@ class GEVFit:
 
 
 def _gamma(a: float) -> float:
-    return float(np.exp(gammaln(a)))
+    """Gamma function, preserving its sign for negative arguments."""
+    return float(gamma(a))
 
 
 def _l_skewness(xi: float) -> float:
@@ -70,18 +81,58 @@ def _l_skewness(xi: float) -> float:
 
 
 def _population_skewness(xi: float) -> float:
-    """Theoretical Pearson skewness of GEV with shape xi."""
+    """Theoretical Pearson skewness of GEV with shape xi.
+
+    Near the Gumbel limit the Gamma-function formula suffers catastrophic
+    cancellation.  There we evaluate the same ratio from its log-Gamma series
+    instead, which is accurate all the way to ``xi = 0``.
+    """
+    if abs(xi) < 0.05:
+        if xi == 0.0:
+            return float(GUMBEL_SKEW)
+        a = 0.0
+        c = 0.0
+        power = xi * xi
+        for a_coefficient, c_coefficient in _SKEW_SERIES_COEFFS:
+            a += a_coefficient * power
+            c += c_coefficient * power
+            power *= xi
+        b = 3.0 * a + c
+        # exp(b) - 3*exp(a) + 2 = c + sum_{m>=2} (b**m - 3*a**m) / m!
+        # Evaluating that sum directly avoids cancelling nearly equal terms.
+        numerator = c
+        a_power = a * a
+        b_power = b * b
+        factorial = 2.0
+        for order in range(2, 16):
+            numerator += (b_power - 3.0 * a_power) / factorial
+            a_power *= a
+            b_power *= b
+            factorial *= order + 1
+        denominator = np.expm1(a)
+        if denominator <= 0.0:
+            raise ValueError("GEV moment variance is non-positive for this shape.")
+        return float(np.sign(xi) * numerator / denominator**1.5)
+    if xi < 1.0 / 3.0:
+        g1 = _gamma(1.0 - xi)
+        g2 = _gamma(1.0 - 2.0 * xi)
+        g3 = _gamma(1.0 - 3.0 * xi)
+        variance = g2 - g1**2
+        if variance <= 0.0:
+            raise ValueError("GEV moment variance is non-positive for this shape.")
+        return float(
+            np.sign(xi) * (g3 - 3.0 * g1 * g2 + 2.0 * g1**3) / variance**1.5
+        )
+    raise ValueError("GEV moment skewness requires shape xi < 1/3.")
+
+
+def _support_contains_sample(
+    x: np.ndarray, loc: float, scale: float, xi: float
+) -> bool:
+    """Whether every observation lies strictly inside the GEV support."""
     if abs(xi) < ZERO_TOLERANCE:
-        return GUMBEL_SKEW
-    g1 = _gamma(1.0 - xi)
-    g2 = _gamma(1.0 - 2.0 * xi)
-    g3 = _gamma(1.0 - 3.0 * xi)
-    variance = g2 - g1**2
-    if variance <= 0:
-        raise ValueError("GEV moment variance is non-positive for this shape.")
-    return float(
-        np.sign(xi) * (g3 - 3.0 * g1 * g2 + 2.0 * g1**3) / variance**1.5
-    )
+        return True
+    return bool(np.all(1.0 + xi * (x - loc) / scale > 0.0))
 
 
 def _log_likelihood_array(x: np.ndarray, loc: float, scale: float, xi: float) -> float:
@@ -126,6 +177,8 @@ def method_of_moments(values: Sequence[Any]) -> GEVFit:
     low, high = MOM_SHAPE_BOUNDS
     f_low = _population_skewness(low) - observed_skew
     f_high = _population_skewness(high) - observed_skew
+    if not (np.isfinite(f_low) and np.isfinite(f_high)):
+        raise ValueError("GEV moment skewness is non-finite on the shape bounds.")
     if f_low * f_high > 0:
         raise ValueError(
             f"Sample skewness {observed_skew:.4g} is outside the GEV moment "
@@ -142,8 +195,15 @@ def method_of_moments(values: Sequence[Any]) -> GEVFit:
         v = _gamma(1.0 - 2.0 * xi) - g1**2
         scale = float(np.sqrt(variance * xi**2 / v))
         loc = mean - scale * (g1 - 1.0) / xi
-    if not np.isfinite(scale) or scale <= 0:
-        raise ValueError("GEV method of moments produced a non-positive scale.")
+    if (
+        not np.isfinite(loc)
+        or not np.isfinite(scale)
+        or scale <= 0.0
+        or not _support_contains_sample(x, loc, scale, xi)
+    ):
+        raise ValueError(
+            "GEV method of moments produced a degenerate or support-violating fit."
+        )
     return GEVFit(loc=loc, scale=scale, shape=xi, method="mom", sample_size=x.size)
 
 
@@ -183,12 +243,32 @@ def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
     )
     if not result.success:
         raise RuntimeError(f"GEV MLE optimiser failed: {result.message}")
+    if (
+        not np.all(np.isfinite(result.x))
+        or not np.isfinite(result.fun)
+        or result.fun >= 1e90
+    ):
+        raise RuntimeError(
+            "GEV MLE did not find a finite feasible solution within the shape bounds."
+        )
 
     loc = float(result.x[0])
     scale = float(np.exp(result.x[1]))
     xi = float(result.x[2])
-    validate_parameters(loc, scale)
+    loc, scale = validate_parameters(loc, scale)
     validate_shape(xi)
+    if not (SHAPE_BOUNDS[0] < xi < SHAPE_BOUNDS[1]):
+        raise RuntimeError(
+            f"GEV MLE stopped at the shape bound xi={xi:.6g} "
+            f"(allowed open interval {SHAPE_BOUNDS})."
+        )
+    if not _support_contains_sample(x, loc, scale, xi):
+        raise RuntimeError(
+            "GEV MLE produced parameters whose support excludes sample observations."
+        )
+    loglik = _log_likelihood_array(x, loc, scale, xi)
+    if not np.isfinite(loglik):
+        raise RuntimeError("GEV MLE produced a non-finite log-likelihood.")
     return GEVFit(
         loc=loc,
         scale=scale,
@@ -197,7 +277,7 @@ def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
         sample_size=x.size,
         converged=bool(result.success),
         optimiser_message=str(result.message),
-        log_likelihood=_log_likelihood_array(x, loc, scale, xi),
+        log_likelihood=loglik,
     )
 
 
@@ -221,11 +301,12 @@ def probability_weighted_moments(values: Sequence[Any]) -> GEVFit:
         raise ValueError("GEV PWM requires a positive L2 scale moment.")
 
     tau3 = l3 / l2
-    low, high = SHAPE_BOUNDS
+    low, high = PWM_SHAPE_BOUNDS
     if not (_l_skewness(low) <= tau3 <= _l_skewness(high)):
         raise ValueError(
             f"Sample L-skewness {tau3:.4g} is outside the GEV PWM range "
-            f"[{_l_skewness(low):.4g}, {_l_skewness(high):.4g}]."
+            f"[{_l_skewness(low):.4g}, {_l_skewness(high):.4g}]; "
+            "L-moments require xi < 1."
         )
     xi = float(brentq(lambda s: _l_skewness(s) - tau3, low, high))
 
@@ -236,8 +317,15 @@ def probability_weighted_moments(values: Sequence[Any]) -> GEVFit:
     else:
         scale = float(l2 * xi / (g1 * (2.0**xi - 1.0)))
         loc = l1 - scale * (g1 - 1.0) / xi
-    if not np.isfinite(scale) or scale <= 0:
-        raise ValueError("GEV PWM produced a non-positive or non-finite scale.")
+    if (
+        not np.isfinite(loc)
+        or not np.isfinite(scale)
+        or scale <= 0.0
+        or not _support_contains_sample(x, loc, scale, xi)
+    ):
+        raise ValueError(
+            "GEV PWM produced a degenerate or support-violating fit."
+        )
     return GEVFit(loc=loc, scale=scale, shape=xi, method="pwm", sample_size=n)
 
 

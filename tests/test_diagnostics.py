@@ -139,3 +139,77 @@ def test_bootstrap_works_with_mle_fit() -> None:
     result = bootstrap_gof_pvalue(SAMPLE, fit, n_bootstrap=100, random_state=11)
     assert result.estimator == "mle"
     assert result.n_successful + result.n_failed == 100
+
+
+def test_observed_statistic_is_validated_before_bootstrap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    called = {"refits": 0}
+
+    def fail_refits(*_args: object, **_kwargs: object) -> BootstrapRefits:
+        called["refits"] += 1
+        return BootstrapRefits(replicates=[], n_failed=100)
+
+    monkeypatch.setattr(diagnostics, "bootstrap_refits", fail_refits)
+    fit = GumbelFit(loc=0.0, scale=1.0, method="mom", sample_size=3)
+    with pytest.raises(ValueError, match="more than 4 observations"):
+        bootstrap_gof_pvalue(
+            np.array([1.0, 2.0, 3.0]), fit, statistic="chi2",
+            n_bootstrap=100, random_state=1,
+        )
+    assert called["refits"] == 0
+
+
+def test_failing_replicate_statistics_are_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = {"n": 0}
+
+    def flaky(values: np.ndarray, fit: GumbelFit) -> float:
+        calls["n"] += 1
+        if 2 <= calls["n"] <= 6:
+            raise ValueError("replicate statistic failed")
+        return float(values[0])
+
+    monkeypatch.setattr(diagnostics, "STATISTICS", {"dummy": flaky})
+    fit = GumbelFit(loc=0.0, scale=1.0, method="mom", sample_size=3)
+    samples = [np.array([float(i), 2.0, 3.0]) for i in range(100)]
+    refits = [fit] * 100
+    monkeypatch.setattr(
+        diagnostics,
+        "bootstrap_refits",
+        lambda *_args, **_kwargs: BootstrapRefits(
+            replicates=list(zip(samples, refits)), n_failed=2
+        ),
+    )
+    result = bootstrap_gof_pvalue(
+        np.array([5.0, 6.0, 7.0]), fit, statistic="dummy",
+        n_bootstrap=102, random_state=7,
+    )
+    assert result.n_successful == 95
+    assert result.n_failed == 7
+    assert result.n_successful + result.n_failed == result.n_bootstrap
+    assert result.p_value == 1.0
+
+
+def test_bootstrap_refits_rejects_non_finite_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hydro_freq import _bootstrap
+    from hydro_freq.estimation.gumbel import GumbelFit as Fit
+
+    class BadShapeFit(Fit):
+        pass
+
+    fit = GumbelFit(loc=0.0, scale=1.0, method="mom", sample_size=3)
+    monkeypatch.setattr(_bootstrap.distributions, "rvs",
+                        lambda rng, fit, size: np.ones(size))
+    monkeypatch.setattr(
+        _bootstrap, "estimator_for_fit",
+        lambda f: lambda sample: GumbelFit(
+            loc=0.0, scale=1.0, shape=float("nan"), method="mom", sample_size=3
+        ),
+    )
+    result = _bootstrap.bootstrap_refits(fit, 100, 1)
+    assert result.replicates == []
+    assert result.n_failed == 100

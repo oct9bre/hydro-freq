@@ -315,6 +315,15 @@ _STATISTIC_LABELS = {
     "anderson_darling": "Anderson-Darling",
     "chi2": "Chi-square",
 }
+_SHAPE_LABELS = {
+    "gev": "Shape (xi)",
+    "lognormal": "Shape (sigma)",
+    "lognormal3": "Shape (sigma)",
+    "gamma": "Shape (a)",
+    "pearson3": "Shape (skewness)",
+    "logpearson3": "Shape (skewness)",
+}
+_NO_SHAPE_FAMILIES = {"gumbel", "normal"}
 
 
 def _explain_terms(report: AnalysisReport) -> list[str]:
@@ -386,8 +395,10 @@ def format_report_polished(
     r.section("Parameters")
     r.kv("Location", s.strong(f"{fit['loc']:.4f}"))
     r.kv("Scale", s.strong(f"{fit['scale']:.4f}"))
-    if fit["shape"]:
-        r.kv("Shape (xi)", s.strong(f"{fit['shape']:.6g}"))
+    shape = fit.get("shape")
+    if fit["distribution"] not in _NO_SHAPE_FAMILIES and shape is not None:
+        label = _SHAPE_LABELS.get(fit["distribution"], "Shape")
+        r.kv(label, s.strong(f"{shape:.6g}"))
     if fit["log_likelihood"] is not None:
         r.kv("Log-likelihood", f"{fit['log_likelihood']:.4f}")
     elif fit["log_likelihood_at_estimate"] is not None:

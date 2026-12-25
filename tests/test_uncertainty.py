@@ -117,3 +117,36 @@ def test_insufficient_successful_fits_fail_clearly(
     )
     with pytest.raises(RuntimeError, match="bootstrap fits succeeded"):
         bootstrap_quantile_intervals(FIT, n_bootstrap=100, random_state=0)
+
+
+def test_non_finite_replicate_quantiles_are_counted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hydro_freq import distributions
+
+    fit = GumbelFit(loc=10.0, scale=2.0, method="mom", sample_size=3)
+    refits = [GumbelFit(loc=10.0, scale=2.0, method="mom", sample_size=3)] * 100
+    monkeypatch.setattr(
+        uncertainty,
+        "bootstrap_refits",
+        lambda *_args, **_kwargs: BootstrapRefits(
+            replicates=[(np.array([1.0, 2.0, 3.0]), f) for f in refits],
+            n_failed=2,
+        ),
+    )
+    original = distributions.quantiles
+    calls = {"n": 0}
+
+    def flaky(q: object, f: object) -> np.ndarray:
+        calls["n"] += 1
+        if 2 <= calls["n"] <= 6:
+            return np.array([np.nan])
+        return original(q, f)
+
+    monkeypatch.setattr(distributions, "quantiles", flaky)
+    result = bootstrap_quantile_intervals(
+        fit, [2.0], n_bootstrap=102, random_state=1
+    )
+    assert result.n_successful == 95
+    assert result.n_failed == 7
+    assert result.n_successful + result.n_failed == result.n_bootstrap

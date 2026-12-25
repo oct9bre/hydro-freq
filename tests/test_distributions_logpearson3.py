@@ -42,7 +42,25 @@ def test_round_trip_and_scalar() -> None:
     assert isinstance(ppf(0.5, 1.0, 0.3, family="logpearson3"), float)
 
 
-@pytest.mark.parametrize("bad", [0.0, -1.0, [10.0, -2.0, 20.0]])
-def test_non_positive_values_rejected(bad: object) -> None:
+def test_non_positive_values_follow_the_support_boundary() -> None:
+    x = np.array([-1.0, 0.0, 10.0])
+    np.testing.assert_array_equal(
+        cdf(x, 1.0, 0.3, 0.4, family="logpearson3")[:2], [0.0, 0.0]
+    )
+    np.testing.assert_array_equal(
+        sf(x, 1.0, 0.3, 0.4, family="logpearson3")[:2], [1.0, 1.0]
+    )
+    assert 0.0 < cdf(10.0, 1.0, 0.3, 0.4, family="logpearson3") < 1.0
+    assert lp3_distribution.cdf(0.0, 1.0, 0.3, 0.4) == 0.0
+    assert lp3_distribution.sf(-1.0, 1.0, 0.3, 0.4) == 1.0
+
+
+@pytest.mark.parametrize("bad", [np.nan, np.inf, [1.0, 2.0]])
+def test_invalid_skew_is_rejected(bad: object) -> None:
     with pytest.raises(ValueError):
-        lp3_distribution.cdf(bad, 1.0, 0.3, 0.4)
+        lp3_distribution.cdf(10.0, 1.0, 0.3, bad)
+
+
+def test_nan_input_remains_nan() -> None:
+    assert np.isnan(lp3_distribution.cdf(np.nan, 1.0, 0.3, 0.4))
+    assert np.isnan(lp3_distribution.sf(np.nan, 1.0, 0.3, 0.4))

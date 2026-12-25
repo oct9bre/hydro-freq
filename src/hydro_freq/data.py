@@ -165,8 +165,9 @@ def _inclusion_mask(
     return active_mask.to_numpy()
 
 
-def load_ams_csv(
-    path: CSVSource,
+def _ams_data_from_frame(
+    frame: pd.DataFrame,
+    stem: str,
     *,
     value_column: Any = None,
     inclusion_column: Any = None,
@@ -177,34 +178,7 @@ def load_ams_csv(
     period: str | None = None,
     source: str | None = None,
 ) -> AMSData:
-    """Load an AMS from a CSV file with explicit column and inclusion choices.
-
-    ``value_column`` is required unless the file has exactly one numeric
-    column; boolean columns are not treated as candidate values.  If
-    ``inclusion_column`` is supplied, only rows it marks active are fitted,
-    and both imported and active counts are reported.  No selection is
-    inferred from missing values or from column names.
-
-    Parameters
-    ----------
-    path:
-        Path to a CSV file with a header row.
-    value_column:
-        Column label (string) or zero-based positional index of observations.
-    inclusion_column:
-        Optional column label/index marking active rows.
-    active_marker, inactive_marker:
-        Explicit tokens for a non-boolean, non-0/1 inclusion column.
-    name, units, period, source:
-        Optional metadata. ``name`` defaults to the file stem.
-
-    Returns
-    -------
-    AMSData
-        Validated active values plus metadata and count bookkeeping.
-    """
-    frame, stem = read_csv_frame(path)
-
+    """Build validated :class:`AMSData` from an already parsed CSV frame."""
     resolved_value = _resolve_column(frame, value_column, "Value")
     if resolved_value is None:
         numeric = _numeric_data_columns(frame)
@@ -249,4 +223,57 @@ def load_ams_csv(
         ),
         imported_count=imported_count,
         active_count=active_count,
+    )
+
+
+def load_ams_csv(
+    path: CSVSource,
+    *,
+    value_column: Any = None,
+    inclusion_column: Any = None,
+    active_marker: Any = None,
+    inactive_marker: Any = None,
+    name: str | None = None,
+    units: str | None = None,
+    period: str | None = None,
+    source: str | None = None,
+) -> AMSData:
+    """Load an AMS from a CSV file with explicit column and inclusion choices.
+
+    ``value_column`` is required unless the file has exactly one numeric
+    column; boolean columns are not treated as candidate values.  If
+    ``inclusion_column`` is supplied, only rows it marks active are fitted,
+    and both imported and active counts are reported.  No selection is
+    inferred from missing values or from column names.
+
+    Parameters
+    ----------
+    path:
+        Path to a CSV file with a header row.
+    value_column:
+        Column label (string) or zero-based positional index of observations.
+    inclusion_column:
+        Optional column label/index marking active rows.
+    active_marker, inactive_marker:
+        Explicit tokens for a non-boolean, non-0/1 inclusion column.
+    name, units, period, source:
+        Optional metadata. ``name`` defaults to the file stem.
+
+    Returns
+    -------
+    AMSData
+        Validated active values plus metadata and count bookkeeping.
+    """
+    frame, stem = read_csv_frame(path)
+    return _ams_data_from_frame(
+        frame,
+        stem,
+        value_column=value_column,
+        inclusion_column=inclusion_column,
+        active_marker=active_marker,
+        inactive_marker=inactive_marker,
+        name=name,
+        units=units,
+        period=period,
+        source=source,
     )

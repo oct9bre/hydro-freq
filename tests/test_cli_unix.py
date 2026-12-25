@@ -217,3 +217,14 @@ def test_usage_vs_runtime_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixtu
         main([csv, "-d", "chi"])
     assert excinfo.value.code == 2
     capsys.readouterr()
+
+
+def test_quiet_still_writes_output_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    output = tmp_path / "quiet.txt"
+    assert main([_csv(tmp_path), "-c", "flow", "-q", "-o", str(output)]) == 0
+    out = capsys.readouterr()
+    assert out.out == ""
+    assert out.err == ""
+    assert "HYDRO-FREQ" in output.read_text(encoding="utf-8")

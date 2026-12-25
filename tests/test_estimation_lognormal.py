@@ -112,3 +112,29 @@ def test_lognormal_fit_contract() -> None:
     fit = LognormalFit(loc=0.0, scale=50.0, shape=0.4, method="mom", sample_size=3)
     assert fit.family == "lognormal"
     assert fit.n_parameters == 2
+
+
+def test_lognormal_reduced_variates_are_log_space_z_scores() -> None:
+    from scipy.stats import norm
+
+    from hydro_freq import distributions
+    from hydro_freq.analysis import return_period_table
+
+    fit = fit_distribution(SAMPLE, "lognormal", "mle")
+    q = np.array([0.5, 0.9, 0.99, 0.999])
+    reduced = distributions.reduced_variates(q, fit)
+    np.testing.assert_allclose(reduced, norm.ppf(q), rtol=1e-10)
+    np.testing.assert_allclose(
+        distributions.quantiles(q, fit),
+        distributions.ppf(q, fit.loc, fit.scale, fit.shape, family="lognormal"),
+        rtol=1e-12,
+    )
+    table = return_period_table(fit, [2.0, 10.0, 100.0])
+    np.testing.assert_allclose(
+        table["quantile"].to_numpy(),
+        distributions.ppf(
+            1.0 - 1.0 / np.array([2.0, 10.0, 100.0]),
+            fit.loc, fit.scale, fit.shape, family="lognormal",
+        ),
+        rtol=1e-12,
+    )

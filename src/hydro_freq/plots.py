@@ -132,11 +132,24 @@ def plot_distribution_comparison(
     periods = np.sort(validate_return_periods(return_periods))
     q = 1.0 - 1.0 / periods
     table = compare_distributions(values, estimator=estimator)
+    failures = set(table.attrs.get("failures", {}))
     for row in table.itertuples(index=False):
-        curve = np.asarray(
-            distributions.ppf(q, row.loc, row.scale, row.shape, family=row.family),
-            dtype=float,
-        )
+        if row.family in failures:
+            continue
+        params = (row.loc, row.scale, row.shape)
+        if not all(np.isfinite(float(value)) for value in params):
+            continue
+        if float(row.scale) <= 0.0:
+            continue
+        try:
+            curve = np.asarray(
+                distributions.ppf(q, row.loc, row.scale, row.shape, family=row.family),
+                dtype=float,
+            )
+        except (ValueError, TypeError, RuntimeError, ArithmeticError):
+            continue
+        if not np.all(np.isfinite(curve)):
+            continue
         ax.plot(periods, curve, marker="o", label=f"{row.family} ({estimator})")
     ax.set_xscale("log")
     ax.set_xlabel("Return period T (years)")

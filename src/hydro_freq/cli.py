@@ -567,6 +567,39 @@ def _config(args: argparse.Namespace, *, compare: bool = False) -> AnalysisConfi
     )
 
 
+def _check_project_options(
+    parser: argparse.ArgumentParser,
+    args: argparse.Namespace,
+    tokens: Sequence[str],
+    command: str,
+) -> None:
+    """Reject input and analysis options when replaying a saved project."""
+    if not getattr(args, "project", None):
+        return
+    forbidden: set[str] = set()
+    if getattr(args, "csv", None) is not None:
+        forbidden.add("CSV path")
+    if getattr(args, "save_project", None):
+        forbidden.add("--save-project")
+    allowed = {
+        "-j", "--json", "-q", "--quiet", "-o", "--output",
+        "-f", "--format", "-P", "--project", "-V", "--verbose", "--explain",
+    }
+    if command in ("analyze", "plot"):
+        allowed.update({"-p", "--plot", "--plot-kind"})
+    for token in tokens:
+        if not token.startswith("-"):
+            continue
+        key = token.split("=", 1)[0]
+        if key not in allowed:
+            forbidden.add(key)
+    if forbidden:
+        parser.error(
+            "with --project, analysis options are not allowed: "
+            + ", ".join(sorted(forbidden))
+        )
+
+
 def _project_from_csv(args: argparse.Namespace, *, compare: bool = False) -> Project:
     source = _source(args.csv)
     if args.year_column:
@@ -696,12 +729,10 @@ def _render(
 
 
 def _emit(text: str, args: argparse.Namespace) -> None:
-    if getattr(args, "quiet", False):
-        return
     output = getattr(args, "output", None)
     if output:
         Path(output).write_text(text + "\n", encoding="utf-8")
-    else:
+    elif not getattr(args, "quiet", False):
         print(text)
 
 
@@ -845,6 +876,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         width = _text_width()
         if command in ("analyze", "compare", "plot", "select") and args.csv is None and args.project is None:
             parser.error("provide a CSV path, '-' for stdin, or --project")
+        if command in ("analyze", "compare", "plot", "select"):
+            _check_project_options(parser, args, tokens, command)
         if getattr(args, "plot", None) == "-" and (
             getattr(args, "json", False)
             or getattr(args, "format", "text") != "text"
@@ -939,18 +972,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if args.project:
-            forbidden = {
-                token.split("=", 1)[0]
-                for token in tokens
-                if token.startswith("-")
-                and token.split("=", 1)[0] not in {
-                    "-j", "--json", "-q", "--quiet", "-o", "--output",
-                    "-f", "--format", "--color", "-P", "--project",
-                    "-V", "--verbose", "--explain",
-                }
-            }
-            if forbidden:
-                parser.error("with --project, analysis options are not allowed: " + ", ".join(sorted(forbidden)))
             project = load_project(args.project)
         else:
             project = _project_from_csv(args, compare=(command == "compare"))

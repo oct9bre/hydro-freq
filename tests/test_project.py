@@ -223,3 +223,64 @@ def test_cli_project_rejects_conflicting_options(
         main(["--project", str(saved), "--estimator", "mle"])
     assert excinfo.value.code == 2
     assert "analysis options are not allowed" in capsys.readouterr().err
+
+
+def test_cli_stdin_with_year_column(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+    import sys
+
+    monkeypatch.setattr(
+        sys, "stdin",
+        io.StringIO("year,flow\n2010,10\n2011,20\n2012,30\n2013,40\n2014,50\n"),
+    )
+    code = main([
+        "analyze", "-", "-c", "flow", "--year-column", "year", "-j",
+    ])
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["dataset"]["active_count"] == 5
+    assert payload["dataset"]["name"] == "stdin"
+
+
+def test_cli_project_rejects_analysis_options_for_all_commands(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    saved = tmp_path / "project.json"
+    save_project(Project(dataset=_dataset(), config=_config()), saved)
+    for argv in (
+        ["select", "--project", str(saved), "--estimator", "mle"],
+        ["compare", "--project", str(saved), "-e", "mle"],
+        ["plot", "--project", str(saved), "--estimator", "mle"],
+        ["analyze", "--project", str(saved), "extra.csv"],
+        ["analyze", "--project", str(saved), "--save-project", str(tmp_path / "x.json")],
+    ):
+        with pytest.raises(SystemExit) as excinfo:
+            main(argv)
+        assert excinfo.value.code == 2
+        assert "analysis options are not allowed" in capsys.readouterr().err
+
+
+def test_cli_malformed_project_is_a_data_error(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text("{}", encoding="utf-8")
+    assert main(["--project", str(path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "error:" in captured.err
+
+
+def test_load_project_rejects_non_object_and_missing_keys(tmp_path: Path) -> None:
+    for name, payload in (
+        ("list.json", "[]"),
+        ("string.json", '"text"'),
+        ("null.json", "null"),
+        ("missing.json", "{}"),
+    ):
+        path = tmp_path / name
+        path.write_text(payload, encoding="utf-8")
+        with pytest.raises(ValueError):
+            load_project(path)

@@ -107,3 +107,37 @@ def test_exclusion_warning_and_plotting_positions() -> None:
     report = build_report(data, method_of_moments(data.values), plotting_position_method="weibull")
     assert any("excluded by the explicit inclusion column" in w for w in report.warnings)
     assert report.plotting_positions is not None
+
+
+def test_polished_shape_label_and_zero_shape_display() -> None:
+    from hydro_freq.estimation import fit_distribution
+
+    data = AMSData(values=SAMPLE, name="X", imported_count=8, active_count=8)
+    gev = fit_distribution(SAMPLE, "gev", "mom")
+    gev_text = format_report_polished(build_report(data, gev), "fp")
+    assert "Shape (xi)" in gev_text
+
+    gamma = fit_distribution(SAMPLE, "gamma", "mom")
+    gamma_text = format_report_polished(build_report(data, gamma), "fp")
+    assert "Shape (a)" in gamma_text
+    assert "Shape (xi)" not in gamma_text
+
+    lognormal = fit_distribution(SAMPLE, "lognormal", "mom")
+    ln_text = format_report_polished(build_report(data, lognormal), "fp")
+    assert "Shape (sigma)" in ln_text
+
+    zero_shape = type(gev)(
+        loc=40.0, scale=10.0, shape=0.0, method="mom", sample_size=SAMPLE.size
+    )
+    # Pearson III with zero skewness is the Normal limit; the zero must be shown.
+    p3 = fit_distribution(SAMPLE, "pearson3", "mom")
+    zero_p3 = type(p3)(
+        loc=p3.loc, scale=p3.scale, shape=0.0, method="mom",
+        sample_size=p3.sample_size,
+    )
+    zero_text = format_report_polished(build_report(data, zero_p3), "fp")
+    assert "Shape (skewness)" in zero_text
+    assert "0" in zero_text
+    gumbel = fit_distribution(SAMPLE, "gumbel", "mom")
+    gumbel_text = format_report_polished(build_report(data, gumbel), "fp")
+    assert "Shape" not in gumbel_text
