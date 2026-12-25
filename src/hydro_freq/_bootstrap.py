@@ -20,10 +20,17 @@ MIN_SUCCESS_RATE = 0.9
 
 @dataclass(frozen=True)
 class BootstrapRefits:
-    """Successful ``(replicate_sample, refit)`` pairs plus failure count."""
+    """Successful ``(replicate_sample, refit)`` pairs plus failure accounting.
+
+    ``n_failed`` counts attempted replicates whose fit failed.  ``n_skipped``
+    counts replicates not attempted because an early stop showed that the
+    minimum success rate could no longer be reached:
+    ``len(replicates) + n_failed + n_skipped == n_bootstrap``.
+    """
 
     replicates: list[tuple[np.ndarray, Fit]]
     n_failed: int
+    n_skipped: int = 0
 
     @property
     def fits(self) -> list[Fit]:
@@ -56,9 +63,11 @@ def bootstrap_refits(
     rng = np.random.default_rng(random_state)
     replicates: list[tuple[np.ndarray, Fit]] = []
     failed = 0
+    attempted = 0
     minimum = int(np.ceil(MIN_SUCCESS_RATE * n_bootstrap))
 
     for _ in range(n_bootstrap):
+        attempted += 1
         sample = np.asarray(distributions.rvs(rng, fit, fit.sample_size), dtype=float)
         if not np.all(np.isfinite(sample)):
             failed += 1
@@ -87,10 +96,13 @@ def bootstrap_refits(
         if n_bootstrap - failed < minimum:
             break
 
-    # Replicates not attempted after an early stop are accounted as failed so
-    # that n_successful + n_failed always equals n_bootstrap.
-    n_failed = n_bootstrap - len(replicates)
-    return BootstrapRefits(replicates=replicates, n_failed=n_failed)
+    # Replicates not attempted after an early stop are reported separately as
+    # skipped, so n_successful + n_failed + n_skipped == n_bootstrap without
+    # mislabelling unattempted replicates as failed fits.
+    n_skipped = n_bootstrap - attempted
+    return BootstrapRefits(
+        replicates=replicates, n_failed=failed, n_skipped=n_skipped
+    )
 
 
 def ensure_enough_successes(

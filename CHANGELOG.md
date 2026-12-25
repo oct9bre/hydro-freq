@@ -7,6 +7,15 @@ Keep a Changelog; versions use semantic versioning.
 
 ### Fixed
 
+- Hardened estimator validation: MoM/PWM/MLE fits reject non-finite
+  parameters, invalid support and overflowing moments; GEV and Log-Normal 3P
+  MLE use deterministic feasible fallback starts; Pearson III MLE reports its
+  interior-maximum failure reason consistently.
+- Reports and selection now surface distribution-comparison fit/statistic
+  failures, distinguish skipped from failed bootstrap replicates (`n_skipped`),
+  and keep KS/AD calibrated results when chi-square bins are unavailable on a
+  short sample. Tied plotting positions use average ranks; extremal return
+  periods and malformed project/HYFRAN inputs are validated with clear errors.
 - Pearson III and log-Pearson III MLE no longer report the method-of-moments
   start as a converged maximum. The optimiser now uses a feasible start and a
   bounded multi-start interior search, and raises `RuntimeError` when no

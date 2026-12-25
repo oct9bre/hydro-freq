@@ -74,14 +74,21 @@ def log_likelihood(
 def method_of_moments(values: Sequence[Any]) -> GammaFit:
     """Fit Gamma by matching mean and variance (`ddof=0` moments)."""
     x = _positive_sample(values)
-    mean = float(np.mean(x))
-    variance = float(np.mean((x - mean) ** 2))
-    if variance <= 0:
-        raise ValueError("Gamma MoM requires a non-constant sample.")
-    shape = mean**2 / variance
-    scale = variance / mean
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        mean = float(np.mean(x))
+        variance = float(np.mean((x - mean) ** 2))
+        if variance <= 0:
+            raise ValueError("Gamma MoM requires a non-constant sample.")
+        shape = mean**2 / variance
+        scale = variance / mean
+    try:
+        loc, scale = validate_parameters(0.0, scale)
+    except ValueError as exc:
+        raise ValueError(f"Gamma MoM produced non-finite parameters: {exc}") from exc
+    if not np.isfinite(shape) or shape <= 0:
+        raise ValueError("Gamma MoM produced a non-finite or non-positive shape.")
     return GammaFit(
-        loc=0.0, scale=scale, shape=shape, method="mom", sample_size=x.size
+        loc=loc, scale=scale, shape=shape, method="mom", sample_size=x.size
     )
 
 
@@ -106,20 +113,26 @@ def maximum_likelihood(values: Sequence[Any]) -> GammaFit:
     )
     if not result.success:
         raise RuntimeError(f"Gamma MLE optimiser failed: {result.message}")
+    if not np.all(np.isfinite(result.x)) or not np.isfinite(result.fun):
+        raise RuntimeError("Gamma MLE optimiser returned non-finite parameters.")
     shape, scale = float(np.exp(result.x[0])), float(np.exp(result.x[1]))
     if not (SHAPE_BOUNDS[0] <= shape <= SHAPE_BOUNDS[1]):
         raise RuntimeError(
             f"Gamma MLE shape {shape:.6g} is outside the stable range {SHAPE_BOUNDS}."
         )
+    loc, scale = validate_parameters(0.0, scale)
+    likelihood = _log_likelihood_array(x, shape, scale)
+    if not np.isfinite(likelihood):
+        raise RuntimeError("Gamma MLE produced a non-finite log-likelihood.")
     return GammaFit(
-        loc=0.0,
+        loc=loc,
         scale=scale,
         shape=shape,
         method="mle",
         sample_size=x.size,
         converged=bool(result.success),
         optimiser_message=str(result.message),
-        log_likelihood=_log_likelihood_array(x, shape, scale),
+        log_likelihood=likelihood,
     )
 
 
@@ -150,7 +163,13 @@ def probability_weighted_moments(values: Sequence[Any]) -> GammaFit:
         )
     shape = float(brentq(lambda a: _l2_over_l1(a) - ratio, lo, hi))
     scale = l1 / shape
-    return GammaFit(loc=0.0, scale=scale, shape=shape, method="pwm", sample_size=n)
+    try:
+        loc, scale = validate_parameters(0.0, scale)
+    except ValueError as exc:
+        raise ValueError(f"Gamma PWM produced non-finite parameters: {exc}") from exc
+    if not np.isfinite(shape) or shape <= 0:
+        raise ValueError("Gamma PWM produced a non-finite or non-positive shape.")
+    return GammaFit(loc=loc, scale=scale, shape=shape, method="pwm", sample_size=n)
 
 
 GAMMA_ESTIMATORS: dict[str, Callable[[Sequence[Any]], GammaFit]] = {

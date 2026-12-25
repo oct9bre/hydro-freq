@@ -84,3 +84,44 @@ def test_return_period_quantiles_match_distribution() -> None:
         table["quantile"].to_numpy(),
         ppf(q, fit.loc, fit.scale, fit.shape, family="logpearson3"),
     )
+
+
+def test_logpearson3_wrapper_rejects_invalid_estimator_parameters(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from hydro_freq.estimation import logpearson3
+
+    bad_fits = [
+        SimpleNamespace(
+            loc=0.0, scale=float("nan"), shape=0.5,
+            method="mom", sample_size=3, converged=None, optimiser_message=None,
+        ),
+        SimpleNamespace(
+            loc=0.0, scale=1.0, shape=float("inf"),
+            method="mom", sample_size=3, converged=None, optimiser_message=None,
+        ),
+        SimpleNamespace(
+            loc=10.0, scale=1.0, shape=0.5,
+            method="mom", sample_size=3, converged=None, optimiser_message=None,
+        ),
+    ]
+    for bad in bad_fits[:2]:
+        monkeypatch.setattr(
+            logpearson3.pearson3_estimation,
+            "method_of_moments",
+            lambda values, bad=bad: bad,
+        )
+        with pytest.raises(ValueError):
+            logpearson3.method_of_moments([10.0, 20.0, 30.0])
+
+    # A valid-looking fit whose Pearson III support excludes the log sample
+    # must still be rejected after the wrapper evaluates the likelihood.
+    monkeypatch.setattr(
+        logpearson3.pearson3_estimation,
+        "method_of_moments",
+        lambda values: bad_fits[2],
+    )
+    with pytest.raises(ValueError, match="support"):
+        logpearson3.method_of_moments([10.0, 20.0, 30.0])

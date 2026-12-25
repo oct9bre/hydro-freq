@@ -13,6 +13,7 @@ from hydro_freq.cli import main
 from hydro_freq.data import AMSData
 from hydro_freq.estimation import fit_distribution
 from hydro_freq.project import (
+    ENGINE_VERSION,
     SCHEMA_VERSION,
     AnalysisConfig,
     HydrologicalDataset,
@@ -284,3 +285,95 @@ def test_load_project_rejects_non_object_and_missing_keys(tmp_path: Path) -> Non
         path.write_text(payload, encoding="utf-8")
         with pytest.raises(ValueError):
             load_project(path)
+
+
+def test_dataset_and_config_from_dict_validate_nested_payloads() -> None:
+    for payload in ([], "text", None):
+        with pytest.raises(ValueError, match="dataset must be a JSON object"):
+            HydrologicalDataset.from_dict(payload)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Missing dataset keys"):
+        HydrologicalDataset.from_dict({})
+    with pytest.raises(ValueError, match="Invalid dataset payload"):
+        HydrologicalDataset.from_dict(
+            {
+                "years": [2000, 2001, 2002],
+                "values": [1.0, "bad", 3.0],
+                "imported_count": 3,
+                "active_count": 3,
+            }
+        )
+
+    for payload in ([], "text", None):
+        with pytest.raises(ValueError, match="config must be a JSON object"):
+            AnalysisConfig.from_dict(payload)  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="Invalid config payload"):
+        AnalysisConfig.from_dict({"return_periods": "nope"})
+    with pytest.raises(ValueError, match="Unknown config keys"):
+        AnalysisConfig.from_dict({"surprise": 1})
+
+
+def test_project_from_dict_rejects_nested_and_type_errors() -> None:
+    project = Project(dataset=_dataset(), config=_config())
+    payload = project.to_dict()
+    for key, value, message in (
+        ("dataset", [], "dataset must be a JSON object"),
+        ("config", "bad", "config must be a JSON object"),
+        ("notes", ["ok", 3], "list of strings"),
+        ("notes", "not-a-list", "list of strings"),
+        ("engine_version", "", "non-empty string"),
+        ("schema_version", True, "integer"),
+    ):
+        broken = dict(payload)
+        broken[key] = value
+        with pytest.raises(ValueError, match=message):
+            Project.from_dict(broken)
+
+
+def test_hydrological_dataset_field_type_validation() -> None:
+    with pytest.raises(TypeError, match="name must be a string"):
+        HydrologicalDataset(
+            years=YEARS, values=VALUES, name=123,  # type: ignore[arg-type]
+            imported_count=10, active_count=10,
+        )
+    with pytest.raises(TypeError, match="imported_count must be an integer"):
+        HydrologicalDataset(
+            years=YEARS, values=VALUES, imported_count=True,
+            active_count=10,
+        )
+    with pytest.raises(TypeError, match="years_provided must be a boolean"):
+        HydrologicalDataset(
+            years=YEARS, values=VALUES, imported_count=10, active_count=10,
+            years_provided="yes",  # type: ignore[arg-type]
+        )
+
+
+def test_malformed_project_json_is_reported_clearly(tmp_path: Path) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text("{not json", encoding="utf-8")
+    with pytest.raises(ValueError, match="Malformed project JSON"):
+        load_project(path)
+
+
+def test_engine_version_mismatch_warns_and_replays_with_running_engine(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    original = Project(dataset=_dataset(), config=_config())
+    payload = original.to_dict()
+    payload["engine_version"] = "0.0.1-old"
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.warns(UserWarning, match="engine_version"):
+        loaded = load_project(path)
+    assert loaded.engine_version == ENGINE_VERSION
+    assert loaded.fingerprint() == original.fingerprint()
+    assert any(
+        "0.0.1-old" in note and repr(ENGINE_VERSION) in note
+        for note in loaded.notes
+    )
+    assert loaded.to_dict()["engine_version"] == ENGINE_VERSION
+
+    assert main(["project", "show", str(path)]) == 0
+    out = capsys.readouterr().out
+    assert "Notes:" in out
+    assert "0.0.1-old" in out

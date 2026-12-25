@@ -117,3 +117,8 @@ def test_gamma_fit_contract() -> None:
     fit = GammaFit(loc=0.0, scale=8.0, shape=2.5, method="mom", sample_size=3)
     assert fit.family == "gamma"
     assert fit.n_parameters == 2
+
+
+def test_gamma_overflowing_moments_raise_clear_error() -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        method_of_moments(np.array([1e308, 1.2e308, 1.4e308]))

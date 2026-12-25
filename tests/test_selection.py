@@ -9,7 +9,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from hydro_freq import selection as selection_module
 from hydro_freq.cli import completion_script, main
+from hydro_freq.diagnostics import GOFResult
 from hydro_freq.distributions import available_families
 from hydro_freq.selection import (
     COLUMNS,
@@ -95,6 +97,9 @@ def test_fast_default_reports_raw_statistics_without_p_values() -> None:
     assert fitted["ks_statistic"].notna().all()
     assert fitted["chi2_statistic"].notna().all()
     assert fitted["ks_p_value"].isna().all()
+    assert (fitted["n_successful"] == 0).all()
+    assert (fitted["n_failed"] == 0).all()
+    assert (fitted["n_skipped"] == 0).all()
     assert result.rows.loc[result.rows["family"] == "pearson3", "ks_statistic"].isna().all()
     text = format_selection_polished(result, "fp")
     assert "Bootstrap        off (p-values not calibrated)" in text
@@ -223,3 +228,65 @@ def test_constant_sample_produces_honest_missing_rows() -> None:
 def test_selection_rejects_unknown_estimator() -> None:
     with pytest.raises(ValueError, match="Unknown estimator"):
         model_selection_report(SAMPLE, estimator="chi")
+
+
+def _gof_result(statistic: str, **overrides: object) -> GOFResult:
+    values: dict[str, object] = {
+        "statistic": statistic,
+        "statistic_value": 0.1,
+        "p_value": 0.4,
+        "estimator": "mom",
+        "n_bootstrap": 100,
+        "n_successful": 95,
+        "n_failed": 2,
+        "n_skipped": 3,
+        "random_state": 3,
+    }
+    values.update(overrides)
+    return GOFResult(**values)  # type: ignore[arg-type]
+
+
+def test_bootstrap_gof_omits_chi_square_without_losing_ks_ad(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fake_gof(*_args: object, **_kwargs: object) -> dict[str, GOFResult]:
+        return {
+            "ks": _gof_result("ks"),
+            "anderson_darling": _gof_result("anderson_darling"),
+        }
+
+    monkeypatch.setattr(selection_module, "goodness_of_fit", fake_gof)
+    result = model_selection_report(
+        SAMPLE, estimator="mom", n_bootstrap=100, random_state=3,
+        return_periods=[10, 100],
+    )
+    assert list(result.rows.columns) == list(COLUMNS)
+    fitted = result.rows[result.rows["shape"].notna()]
+    assert fitted["ks_p_value"].notna().all()
+    assert fitted["ad_p_value"].notna().all()
+    assert fitted["chi2_statistic"].isna().all()
+    assert fitted["chi2_p_value"].isna().all()
+    assert (fitted["n_successful"] == 95).all()
+    assert (fitted["n_failed"] == 2).all()
+    assert (fitted["n_skipped"] == 3).all()
+    assert any("chi-square" in note and "unavailable" in note for note in result.notes)
+
+
+def test_bootstrap_failure_keeps_raw_statistics_and_counts_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_gof(*_args: object, **_kwargs: object) -> dict[str, GOFResult]:
+        raise RuntimeError("bootstrap failed")
+
+    monkeypatch.setattr(selection_module, "goodness_of_fit", fail_gof)
+    result = model_selection_report(
+        SAMPLE, estimator="mom", n_bootstrap=100, random_state=3,
+        return_periods=[10, 100],
+    )
+    fitted = result.rows[result.rows["shape"].notna()]
+    assert fitted["ks_statistic"].notna().all()
+    assert fitted["ks_p_value"].isna().all()
+    assert (fitted["n_successful"] == 0).all()
+    assert (fitted["n_failed"] == 0).all()
+    assert (fitted["n_skipped"] == 100).all()
+    assert any("bootstrap goodness-of-fit unavailable" in note for note in result.notes)

@@ -69,7 +69,23 @@ def log_likelihood(
 
 
 def _wrap(fit: Any, values: Sequence[Any]) -> LogPearson3Fit:
-    loc, scale, gamma = fit.loc, fit.scale, fit.shape
+    try:
+        loc, scale = validate_parameters(fit.loc, fit.scale)
+        gamma = float(fit.shape)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            f"Log-Pearson III estimator returned invalid parameters: {exc}"
+        ) from exc
+    if not np.isfinite(gamma) or abs(gamma) > SKEW_BOUND:
+        raise ValueError(
+            "Log-Pearson III estimator returned non-finite or out-of-range skewness."
+        )
+    likelihood = log_likelihood(values, loc, scale, gamma)
+    if not np.isfinite(likelihood):
+        raise ValueError(
+            "Log-Pearson III fit produced a non-finite log-likelihood; "
+            "its support may exclude observations."
+        )
     return LogPearson3Fit(
         loc=loc,
         scale=scale,
@@ -78,7 +94,7 @@ def _wrap(fit: Any, values: Sequence[Any]) -> LogPearson3Fit:
         sample_size=fit.sample_size,
         converged=fit.converged,
         optimiser_message=fit.optimiser_message,
-        log_likelihood=log_likelihood(values, loc, scale, gamma),
+        log_likelihood=likelihood,
     )
 
 

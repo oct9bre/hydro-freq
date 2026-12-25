@@ -30,6 +30,44 @@ def _rounding_tolerance(values: np.ndarray) -> np.ndarray:
     return 0.5 * 10.0 ** (magnitude - 2.0)
 
 
+def _validate_reference(
+    reference: Any,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Validate the reference JSON structure and return its numeric arrays."""
+    if not isinstance(reference, dict):
+        raise ValueError("HYFRAN reference must be a JSON object.")
+    required = ("ams", "return_periods_years", "hyfran_quantiles_mm")
+    missing = [key for key in required if key not in reference]
+    if missing:
+        raise ValueError(
+            "HYFRAN reference is missing required key(s): "
+            + ", ".join(missing)
+            + "."
+        )
+    values = validate_ams(reference["ams"], label="reference AMS")
+    try:
+        raw_periods = np.asarray(reference["return_periods_years"], dtype=float)
+        raw_quantiles = np.asarray(reference["hyfran_quantiles_mm"], dtype=float)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            "reference return periods and quantiles must be numeric sequences."
+        ) from exc
+    if raw_periods.ndim != 1 or raw_periods.size == 0:
+        raise ValueError(
+            "reference return_periods_years must be a non-empty 1-D sequence."
+        )
+    if raw_quantiles.ndim != 1 or raw_quantiles.shape != raw_periods.shape:
+        raise ValueError("return periods and reference quantiles must align.")
+    if not np.all(np.isfinite(raw_periods)) or not np.all(raw_periods > 1.0):
+        raise ValueError(
+            "reference return periods must be finite and greater than 1."
+        )
+    if not np.all(np.isfinite(raw_quantiles)):
+        raise ValueError("reference quantiles must be finite.")
+    order = np.argsort(raw_periods)
+    return values, raw_periods[order], raw_quantiles[order]
+
+
 def compare_hyfran_reference(
     reference: dict[str, Any], *, estimator: str = "mle"
 ) -> dict[str, Any]:
@@ -51,12 +89,8 @@ def compare_hyfran_reference(
         tolerances.  ``uncertainty_compared`` is False unless the reference
         supplies a confidence level and method.
     """
-    values = validate_ams(reference["ams"], label="reference AMS")
+    values, periods, reference_q = _validate_reference(reference)
     fit = fit_gev(values, estimator)
-    periods = np.sort(np.asarray(reference["return_periods_years"], dtype=float))
-    reference_q = np.asarray(reference["hyfran_quantiles_mm"], dtype=float)
-    if periods.shape != reference_q.shape:
-        raise ValueError("return periods and reference quantiles must align.")
 
     ours = return_period_table(fit, periods)["quantile"].to_numpy()
     tolerance = _rounding_tolerance(reference_q)
@@ -178,9 +212,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        reference = json.loads(args.reference.read_text(encoding="utf-8"))
+        try:
+            reference = json.loads(args.reference.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Malformed HYFRAN reference JSON: {exc}") from exc
+        if not isinstance(reference, dict):
+            raise ValueError("HYFRAN reference must be a JSON object.")
         result = compare_hyfran_reference(reference, estimator=args.estimator)
-    except (OSError, ValueError, TypeError, KeyError) as exc:
+    except (OSError, ValueError, TypeError) as exc:
         parser.exit(2, f"error: {exc}\n")
 
     print(json.dumps(result, indent=2) if args.json else format_comparison(result))

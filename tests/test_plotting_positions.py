@@ -68,3 +68,18 @@ def test_unknown_method_rejected() -> None:
 def test_invalid_values_rejected() -> None:
     with pytest.raises(ValueError):
         plotting_positions([1.0, np.nan, 3.0])
+
+
+@pytest.mark.parametrize("method", list(PLOTTING_POSITION_FORMULAS))
+def test_tied_observations_share_average_rank_and_plotting_position(
+    method: str,
+) -> None:
+    table = plotting_positions([20.0, 10.0, 10.0], method)
+    np.testing.assert_array_equal(table["observed_value"].to_numpy(), [10.0, 10.0, 20.0])
+    np.testing.assert_allclose(table["rank"].to_numpy(), [1.5, 1.5, 3.0])
+    q = table["non_exceedance_probability"].to_numpy()
+    assert q[0] == q[1]
+    assert q[2] > q[0]
+    assert table["empirical_return_period"].to_numpy()[0] == pytest.approx(
+        table["empirical_return_period"].to_numpy()[1]
+    )

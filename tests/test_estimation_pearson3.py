@@ -87,3 +87,31 @@ def test_fit_contract() -> None:
     fit = Pearson3Fit(loc=0.0, scale=1.0, shape=0.5, method="mom", sample_size=3)
     assert fit.family == "pearson3"
     assert fit.n_parameters == 3
+
+
+def test_pearson3_overflowing_moments_raise_clear_error() -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        method_of_moments(np.array([1e308, 1.2e308, 1.4e308]))
+
+
+def test_pearson3_mle_reports_no_interior_maximum_on_short_sample() -> None:
+    with pytest.raises(RuntimeError, match="no interior maximum"):
+        maximum_likelihood(SAMPLE)
+
+def test_mle_can_start_from_mom_fit_outside_support() -> None:
+    # MoM support excludes the minimum observation, so MoM itself must reject
+    # this fit; MLE must still nudge the start inside the support and reach
+    # the interior maximum rather than failing on the MoM support check.
+    x = np.array([
+        1.6706055390247376, 1.9689452740874387, 2.533778115421866,
+        1.7056462707181645, 5.738256593632675, 3.935162441591637,
+        1.7600878228487438, 2.5837649318435254, 2.453095353970024,
+        2.3549782778883404, 2.098573868388342, 0.27772171481399516,
+        1.603704192250722, 2.431333349072626, 1.1384629167448972,
+    ])
+    with pytest.raises(ValueError, match="support"):
+        method_of_moments(x)
+    fit = maximum_likelihood(x)
+    assert fit.converged is True
+    assert abs(fit.shape) < 2
+    assert np.isfinite(fit.log_likelihood)

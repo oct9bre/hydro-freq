@@ -112,3 +112,22 @@ def test_fit_dispatch_and_unknown_estimator() -> None:
         assert fit.method == method
     with pytest.raises(ValueError, match="Unknown estimator"):
         fit_gumbel(SAMPLE, "gev")
+
+
+def test_mom_overflowing_moments_raise_clear_error() -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        method_of_moments(np.array([1e308, 1.2e308, 1.4e308]))
+
+
+def test_mle_non_finite_optimiser_result_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hydro_freq.estimation import gumbel
+
+    class Result:
+        success = True
+        message = "ok"
+        x = np.array([0.0, np.nan])
+        fun = 1.0
+
+    monkeypatch.setattr(gumbel, "minimize", lambda *a, **k: Result())
+    with pytest.raises(RuntimeError, match="non-finite"):
+        maximum_likelihood(SAMPLE)

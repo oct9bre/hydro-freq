@@ -104,3 +104,59 @@ def test_unexpected_failure_is_concise_unless_debugging(
     monkeypatch.setenv("HYDRO_FREQ_DEBUG", "1")
     with pytest.raises(KeyError):
         cli.main([csv, "-c", "flow"])
+
+
+def test_project_without_action_is_a_usage_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main(["project"])
+    assert excinfo.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "ACTION" in captured.err
+    assert "--help" in captured.err
+    assert "unexpected failure" not in captured.err
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected"),
+    [
+        ("{not json", "Malformed HYFRAN reference JSON"),
+        ('"text"', "HYFRAN reference must be a JSON object"),
+        ("[]", "HYFRAN reference must be a JSON object"),
+        ("{}", "missing required key"),
+        ('{"ams": [1, 2], "return_periods_years": [10], "hyfran_quantiles_mm": [2]}',
+         "at least 3"),
+    ],
+)
+def test_hyfran_reference_errors_are_concise_data_errors(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    payload: str,
+    expected: str,
+) -> None:
+    path = tmp_path / "reference.json"
+    path.write_text(payload, encoding="utf-8")
+    assert cli.main(["hyfran", "--reference", str(path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "error:" in captured.err
+    assert expected in captured.err
+    assert "Traceback" not in captured.err
+    assert "unexpected failure" not in captured.err
+
+
+def test_project_show_and_run_report_malformed_nested_project_as_data_errors(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "bad.json"
+    path.write_text(
+        '{"schema_version": 1, "engine_version": "x", '
+        '"dataset": [], "config": {}, "notes": []}',
+        encoding="utf-8",
+    )
+    assert cli.main(["project", "show", str(path)]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "dataset must be a JSON object" in captured.err

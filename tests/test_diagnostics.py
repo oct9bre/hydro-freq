@@ -64,7 +64,7 @@ def test_bootstrap_pvalue_is_reproducible_and_reports_settings() -> None:
     assert first.estimator == "mom"
     assert first.n_bootstrap == 200
     assert first.random_state == 42
-    assert first.n_successful + first.n_failed == 200
+    assert first.n_successful + first.n_failed + first.n_skipped == 200
     assert 0.0 < first.p_value <= 1.0
 
 
@@ -97,6 +97,7 @@ def test_bootstrap_pvalue_formula_and_failure_accounting(
     assert result.statistic_value == observed
     assert result.n_successful == 100
     assert result.n_failed == 10
+    assert result.n_skipped == 0
     assert result.n_bootstrap == 110
 
 
@@ -138,7 +139,7 @@ def test_bootstrap_works_with_mle_fit() -> None:
     fit = maximum_likelihood(SAMPLE)
     result = bootstrap_gof_pvalue(SAMPLE, fit, n_bootstrap=100, random_state=11)
     assert result.estimator == "mle"
-    assert result.n_successful + result.n_failed == 100
+    assert result.n_successful + result.n_failed + result.n_skipped == 100
 
 
 def test_observed_statistic_is_validated_before_bootstrap(
@@ -188,7 +189,8 @@ def test_failing_replicate_statistics_are_counted(
     )
     assert result.n_successful == 95
     assert result.n_failed == 7
-    assert result.n_successful + result.n_failed == result.n_bootstrap
+    assert result.n_skipped == 0
+    assert result.n_successful + result.n_failed + result.n_skipped == result.n_bootstrap
     assert result.p_value == 1.0
 
 
@@ -212,4 +214,58 @@ def test_bootstrap_refits_rejects_non_finite_shape(
     )
     result = _bootstrap.bootstrap_refits(fit, 100, 1)
     assert result.replicates == []
-    assert result.n_failed == 100
+    # The early stop aborts once 90% success is unreachable: only the
+    # attempted failures are counted as failures, the rest are skipped.
+    assert result.n_failed == 11
+    assert result.n_skipped == 89
+    assert (
+        len(result.replicates) + result.n_failed + result.n_skipped == 100
+    )
+
+
+def test_goodness_of_fit_keeps_ks_and_ad_when_chi_square_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    small = np.array([10.0, 20.0, 30.0])
+    fit = method_of_moments(small)
+    refits = [(small.copy(), fit) for _ in range(100)]
+    monkeypatch.setattr(
+        diagnostics,
+        "bootstrap_refits",
+        lambda *_args, **_kwargs: BootstrapRefits(replicates=refits, n_failed=0),
+    )
+    results = goodness_of_fit(small, fit, n_bootstrap=100, random_state=3)
+    assert set(results) == {"ks", "anderson_darling"}
+    assert "chi2" not in results
+    for result in results.values():
+        assert 0.0 < result.p_value <= 1.0
+        assert result.n_successful == 100
+        assert result.n_failed == 0
+        assert result.n_skipped == 0
+
+
+def test_bootstrap_gof_propagates_skipped_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fit = GumbelFit(loc=0.0, scale=1.0, method="mom", sample_size=3)
+    samples = [np.array([float(i), 2.0, 3.0]) for i in range(95)]
+    monkeypatch.setattr(
+        diagnostics,
+        "bootstrap_refits",
+        lambda *_args, **_kwargs: BootstrapRefits(
+            replicates=[(sample, fit) for sample in samples],
+            n_failed=2,
+            n_skipped=3,
+        ),
+    )
+    result = bootstrap_gof_pvalue(
+        np.array([5.0, 6.0, 7.0]), fit, statistic="ks",
+        n_bootstrap=100, random_state=7,
+    )
+    assert result.n_successful == 95
+    assert result.n_failed == 2
+    assert result.n_skipped == 3
+    assert (
+        result.n_successful + result.n_failed + result.n_skipped
+        == result.n_bootstrap
+    )

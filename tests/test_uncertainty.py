@@ -30,7 +30,7 @@ def test_interval_structure_and_ordering() -> None:
     assert result.confidence_level == 0.9
     assert result.estimator == "mom"
     assert result.method_label == METHOD_LABEL
-    assert result.n_successful + result.n_failed == 200
+    assert result.n_successful + result.n_failed + result.n_skipped == 200
     assert result.random_state == 5
 
 
@@ -105,6 +105,7 @@ def test_percentile_formula_with_controlled_refits(
     assert result.point_estimates[0] == pytest.approx(10.0 + 2.0 * y)
     assert result.n_successful == 100
     assert result.n_failed == 0
+    assert result.n_skipped == 0
 
 
 def test_insufficient_successful_fits_fail_clearly(
@@ -149,4 +150,36 @@ def test_non_finite_replicate_quantiles_are_counted(
     )
     assert result.n_successful == 95
     assert result.n_failed == 7
-    assert result.n_successful + result.n_failed == result.n_bootstrap
+    assert result.n_skipped == 0
+    assert result.n_successful + result.n_failed + result.n_skipped == result.n_bootstrap
+
+
+def test_bootstrap_intervals_propagate_skipped_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fit = GumbelFit(loc=10.0, scale=2.0, method="mom", sample_size=3)
+    refits = [
+        GumbelFit(loc=10.0 + 0.01 * i, scale=2.0, method="mom", sample_size=3)
+        for i in range(95)
+    ]
+    monkeypatch.setattr(
+        uncertainty,
+        "bootstrap_refits",
+        lambda *_args, **_kwargs: BootstrapRefits(
+            replicates=[
+                (np.array([10.0, 11.0, 12.0]), refit) for refit in refits
+            ],
+            n_failed=2,
+            n_skipped=3,
+        ),
+    )
+    result = bootstrap_quantile_intervals(
+        fit, [2.0], n_bootstrap=100, random_state=1
+    )
+    assert result.n_successful == 95
+    assert result.n_failed == 2
+    assert result.n_skipped == 3
+    assert (
+        result.n_successful + result.n_failed + result.n_skipped
+        == result.n_bootstrap
+    )

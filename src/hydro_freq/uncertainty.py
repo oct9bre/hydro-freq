@@ -41,6 +41,7 @@ class BootstrapCIResult:
     n_successful: int
     n_failed: int
     random_state: int
+    n_skipped: int = 0
 
 
 def bootstrap_quantile_intervals(
@@ -126,4 +127,5 @@ def bootstrap_quantile_intervals(
         n_successful=int(quantiles.shape[0]),
         n_failed=int(refits.n_failed + failed_quantiles),
         random_state=random_state,
+        n_skipped=int(getattr(refits, "n_skipped", 0)),
     )

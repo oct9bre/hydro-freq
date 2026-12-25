@@ -6,14 +6,18 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from hydro_freq import analysis, distributions
 from hydro_freq.analysis import (
     DEFAULT_RETURN_PERIODS,
     RETURN_PERIOD_COLUMNS,
     non_exceedance_probability,
     observed_value_probabilities,
+    reduced_variates,
     return_period_table,
+    validate_return_periods,
 )
 from hydro_freq.distributions.gumbel import ppf
+from hydro_freq.estimation.gev import GEVFit
 from hydro_freq.estimation.gumbel import method_of_moments
 
 SAMPLE = np.array([120.0, 145.0, 132.0, 167.0, 151.0, 138.0, 190.0, 161.0])
@@ -111,3 +115,58 @@ def test_observed_value_probabilities() -> None:
 def test_observed_value_probabilities_validate_input() -> None:
     with pytest.raises(ValueError):
         observed_value_probabilities([1.0, 2.0], FIT)
+
+
+def test_unrepresentable_return_period_is_rejected() -> None:
+    too_large = 1e20
+    with pytest.raises(ValueError, match="too large to represent"):
+        non_exceedance_probability(too_large)
+    with pytest.raises(ValueError, match="too large to represent"):
+        return_period_table(FIT, [10.0, too_large])
+    with pytest.raises(ValueError, match="too large to represent"):
+        validate_return_periods([too_large])
+
+
+def test_extreme_return_period_reduced_variates_are_finite_and_stable() -> None:
+    periods = np.array([1e12, 1e15])
+    table = return_period_table(FIT, periods)
+    y = -np.log(-np.log1p(-1.0 / periods))
+    np.testing.assert_allclose(table["reduced_variate"].to_numpy(), y, rtol=1e-12)
+    assert np.all(np.isfinite(table["reduced_variate"].to_numpy()))
+    np.testing.assert_allclose(
+        table["reduced_variate"].to_numpy(), reduced_variates(periods, FIT)
+    )
+    assert np.all(table["non_exceedance_probability"].to_numpy() < 1.0)
+
+
+@pytest.mark.parametrize("bad_q", [[0.0], [1.0], [np.nan], [np.inf], [-0.1]])
+@pytest.mark.parametrize("family", ["gumbel", "gev"])
+def test_distribution_reduced_variates_validate_probabilities(
+    bad_q: list[float], family: str
+) -> None:
+    fit = FIT if family == "gumbel" else GEVFit(
+        loc=FIT.loc, scale=FIT.scale, shape=0.1, method="mom",
+        sample_size=FIT.sample_size,
+    )
+    with pytest.raises(ValueError):
+        distributions.reduced_variates(bad_q, fit)
+
+
+def test_return_period_table_rejects_non_finite_reduced_variates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        analysis, "reduced_variates", lambda periods, fit: np.array([np.nan])
+    )
+    with pytest.raises(RuntimeError, match="reduced variates are not finite"):
+        return_period_table(FIT, [10.0])
+
+
+def test_return_period_table_rejects_non_finite_quantiles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        analysis.distributions, "quantiles", lambda q, fit: np.array([np.inf])
+    )
+    with pytest.raises(RuntimeError, match="quantiles are not finite"):
+        return_period_table(FIT, [10.0])

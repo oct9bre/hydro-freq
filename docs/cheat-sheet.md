@@ -72,7 +72,7 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle -p - | icat -
   Anderson-Darling      0.2064   0.7907
   Chi-square            3.3188   0.9070
 
-  bootstrap n=300, successful=300, failed=0, seed=7
+  bootstrap n=300, successful=300, failed=0, skipped=0, seed=7
 
   UNCERTAINTY (90% BOOTSTRAP PERCENTILE) ─────────────────────────────────────
   Period   Estimate          Interval   Range
@@ -81,7 +81,7 @@ hydro-freq analyze my_data.csv -c flow -d gev -e mle -p - | icat -
   50 yr      140.98   109.27 – 191.40   ├───━━●━━━━━─────┤
   100 yr     171.08   123.73 – 253.65   ├────━━━━●━━━━━━━┤
 
-  percentile intervals, refit=mle, n=300, seed=7
+  percentile intervals, refit=mle, n=300, successful=300, failed=0, skipped=0, seed=7
 
   fingerprint  fea85dc225b2fc4e9cb496b014b9d23700bb560011f68258e916673d06fb9f9a
 ```

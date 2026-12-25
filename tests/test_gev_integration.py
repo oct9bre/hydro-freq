@@ -83,7 +83,7 @@ def test_gev_bootstrap_gof_is_reproducible() -> None:
     assert first == second
     assert first.estimator == "mle"
     assert first.n_bootstrap == 100
-    assert first.n_successful + first.n_failed == 100
+    assert first.n_successful + first.n_failed + first.n_skipped == 100
     assert 0.0 < first.p_value <= 1.0
     assert goodness_of_fit(SAMPLE, FIT, **kwargs).keys() == {
         "ks", "anderson_darling", "chi2"
@@ -98,7 +98,7 @@ def test_gev_bootstrap_intervals_are_ordered_and_reproducible() -> None:
     np.testing.assert_array_equal(first.upper, second.upper)
     assert np.all(first.lower <= first.upper)
     assert first.estimator == "mle"
-    assert first.n_successful + first.n_failed == 100
+    assert first.n_successful + first.n_failed + first.n_skipped == 100
 
 
 def test_report_for_gev_uses_three_parameters() -> None:

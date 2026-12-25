@@ -57,7 +57,10 @@ def test_padding_measures_visible_width() -> None:
     assert pad(styled, 6, "left") == styled + "   "
 
 
-def test_choose_style_uses_the_sink_not_stdout() -> None:
+def test_choose_style_uses_the_sink_not_stdout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NO_COLOR", raising=False)
     style = choose_style("auto", tty=False, encoding="UTF-8")
     assert not style.enabled
     assert style.unicode

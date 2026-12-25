@@ -105,7 +105,7 @@ def test_normal_bootstrap_gof_is_reproducible() -> None:
     second = goodness_of_fit(SAMPLE, fit, **kwargs)
     assert first == second
     assert first["ks"].estimator == "mom"
-    assert first["ks"].n_successful + first["ks"].n_failed == 100
+    assert first["ks"].n_successful + first["ks"].n_failed + first["ks"].n_skipped == 100
 
 
 def test_normal_fit_dataclass_contract() -> None:
@@ -113,3 +113,13 @@ def test_normal_fit_dataclass_contract() -> None:
     assert fit.family == "normal"
     assert fit.shape == 0.0
     assert fit.n_parameters == 2
+
+
+def test_normal_overflowing_moments_raise_clear_error() -> None:
+    sample = np.array([1e308, 1.2e308, 1.4e308])
+    with pytest.raises(ValueError, match="non-finite"):
+        method_of_moments(sample)
+    with pytest.raises(ValueError, match="non-finite"):
+        maximum_likelihood(sample)
+    with pytest.raises(ValueError, match="non-positive|non-finite"):
+        probability_weighted_moments(np.array([-1e308, 1e308, 1.7e308]))

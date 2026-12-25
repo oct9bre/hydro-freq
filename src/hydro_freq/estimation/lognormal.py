@@ -65,23 +65,46 @@ def log_likelihood(
 def method_of_moments(values: Sequence[Any]) -> LognormalFit:
     """Fit Log-Normal by matching log-space mean and ``ddof=1`` standard deviation."""
     logs = _log_sample(values)
-    scale = float(np.std(logs, ddof=1))
+    with np.errstate(over="ignore", invalid="ignore"):
+        scale = float(np.std(logs, ddof=1))
+        mu = float(np.mean(logs))
+        exp_mu = float(np.exp(mu))
     if scale <= 0:
         raise ValueError("Log-Normal MoM requires a non-constant sample.")
-    mu = float(np.mean(logs))
+    try:
+        _, exp_mu = validate_parameters(0.0, exp_mu)
+    except ValueError as exc:
+        raise ValueError(f"Log-Normal MoM produced non-finite parameters: {exc}") from exc
+    shape = validate_shape(scale, "Log-Normal MoM")
     return LognormalFit(
-        loc=0.0, scale=float(np.exp(mu)), shape=scale,
-        method="mom", sample_size=logs.size,
+        loc=0.0, scale=exp_mu, shape=shape, method="mom", sample_size=logs.size,
     )
+
+
+def validate_shape(shape: float, context: str = "Log-Normal") -> float:
+    """Validate a finite positive log-space standard deviation."""
+    value = float(shape)
+    if not np.isfinite(value) or value <= 0:
+        raise ValueError(f"{context} produced a non-finite or non-positive shape.")
+    return value
 
 
 def maximum_likelihood(values: Sequence[Any]) -> LognormalFit:
     """Closed-form Log-Normal MLE (log-space ``ddof=0``), matching SciPy with floc=0."""
     logs = _log_sample(values)
-    shape = float(np.std(logs, ddof=0))
+    with np.errstate(over="ignore", invalid="ignore"):
+        shape = float(np.std(logs, ddof=0))
+        exp_mean = float(np.exp(np.mean(logs)))
     if shape <= 0:
         raise ValueError("Log-Normal MLE requires a non-constant sample.")
-    loc, scale = 0.0, float(np.exp(np.mean(logs)))
+    try:
+        loc, scale = validate_parameters(0.0, exp_mean)
+    except ValueError as exc:
+        raise ValueError(f"Log-Normal MLE produced non-finite parameters: {exc}") from exc
+    shape = validate_shape(shape, "Log-Normal MLE")
+    likelihood = log_likelihood(values, loc, scale, shape)
+    if not np.isfinite(likelihood):
+        raise ValueError("Log-Normal MLE produced a non-finite log-likelihood.")
     return LognormalFit(
         loc=loc,
         scale=scale,
@@ -90,7 +113,7 @@ def maximum_likelihood(values: Sequence[Any]) -> LognormalFit:
         sample_size=logs.size,
         converged=True,
         optimiser_message="closed-form MLE in log space",
-        log_likelihood=log_likelihood(values, loc, scale, shape),
+        log_likelihood=likelihood,
     )
 
 
@@ -99,14 +122,20 @@ def probability_weighted_moments(values: Sequence[Any]) -> LognormalFit:
     logs = np.sort(_log_sample(values))
     n = logs.size
     j = np.arange(n, dtype=float)
-    b0 = float(np.mean(logs))
-    b1 = float(np.mean((j / (n - 1.0)) * logs))
-    l2 = 2.0 * b1 - b0
-    shape = l2 * np.sqrt(np.pi)
+    with np.errstate(over="ignore", invalid="ignore"):
+        b0 = float(np.mean(logs))
+        b1 = float(np.mean((j / (n - 1.0)) * logs))
+        l2 = 2.0 * b1 - b0
+        shape = l2 * np.sqrt(np.pi)
+        exp_b0 = float(np.exp(b0))
     if not np.isfinite(shape) or shape <= 0:
         raise ValueError("Log-Normal PWM produced a non-positive shape.")
+    try:
+        _, scale = validate_parameters(0.0, exp_b0)
+    except ValueError as exc:
+        raise ValueError(f"Log-Normal PWM produced non-finite parameters: {exc}") from exc
     return LognormalFit(
-        loc=0.0, scale=float(np.exp(b0)), shape=shape, method="pwm", sample_size=n
+        loc=0.0, scale=scale, shape=shape, method="pwm", sample_size=n
     )
 
 

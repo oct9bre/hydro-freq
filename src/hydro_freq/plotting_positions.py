@@ -1,8 +1,10 @@
 """Empirical plotting positions for an annual maximum series.
 
-Observations are sorted ascending and ranked ``i = 1 ... n``.  These are
-*empirical* non-exceedance probabilities and must not be confused with fitted
-Gumbel probabilities from :mod:`hydro_freq.analysis`.
+Observations are sorted ascending and ranked ``i = 1 ... n``.  Tied
+observations share their average rank (for example ranks 1 and 2 become 1.5
+each), so they also share the same plotting position and return period.
+These are *empirical* non-exceedance probabilities and must not be confused
+with fitted Gumbel probabilities from :mod:`hydro_freq.analysis`.
 """
 
 from __future__ import annotations
@@ -61,7 +63,8 @@ def plotting_positions(
     -------
     pandas.DataFrame
         Columns: ``rank``, ``observed_value``, ``non_exceedance_probability``,
-        ``empirical_return_period`` (``1 / (1 - q)``).
+        ``empirical_return_period`` (``1 / (1 - q)``).  Tied observations
+        receive their average rank.
     """
     try:
         formula = PLOTTING_POSITION_FORMULAS[method]
@@ -73,13 +76,17 @@ def plotting_positions(
 
     x = np.sort(validate_ams(values, label="values"))
     n = x.size
-    ranks = np.arange(1, n + 1, dtype=float)
+    _, counts = np.unique(x, return_counts=True)
+    ends = np.cumsum(counts, dtype=float)
+    starts = ends - counts + 1.0
+    average_ranks = (starts + ends) / 2.0
+    ranks = np.repeat(average_ranks, counts)
     q = np.asarray(formula(ranks, n), dtype=float)
     if not np.all((q > 0.0) & (q < 1.0)):
         raise RuntimeError(f"{method} produced out-of-range probabilities.")
     return pd.DataFrame(
         {
-            "rank": np.arange(1, n + 1),
+            "rank": ranks,
             "observed_value": x,
             "non_exceedance_probability": q,
             "empirical_return_period": 1.0 / (1.0 - q),

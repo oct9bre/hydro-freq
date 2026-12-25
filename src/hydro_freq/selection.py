@@ -43,7 +43,7 @@ COLUMNS = (
     "bic", "delta_bic", "ks_statistic", "ks_p_value", "ad_statistic",
     "ad_p_value", "chi2_statistic", "chi2_p_value", "chi2_df",
     "chi2_n_bins", "chi2_low_expected_count", "shape", "longest_period",
-    "longest_quantile", "n_successful", "n_failed",
+    "longest_quantile", "n_successful", "n_failed", "n_skipped",
 )
 
 _THREAD_VARIABLES = (
@@ -97,6 +97,7 @@ def _raw_gof(x: np.ndarray, fit: Any, n_bins: int | None) -> dict[str, Any]:
         "chi2_low_expected_count": None,
         "n_successful": 0,
         "n_failed": 0,
+        "n_skipped": 0,
     }
     issues: list[str] = []
     try:
@@ -195,19 +196,41 @@ def _family_evidence(task: tuple[Any, ...]) -> dict[str, Any]:
                 random_state=random_state,
                 n_bins=n_bins,
             )
-            ks, ad, chi = gof["ks"], gof["anderson_darling"], gof["chi2"]
+            ks = gof.get("ks")
+            ad = gof.get("anderson_darling")
+            chi = gof.get("chi2")
+            primary = ks if ks is not None else (ad if ad is not None else chi)
+            if primary is None:
+                raise RuntimeError(
+                    "bootstrap goodness-of-fit returned no statistics."
+                )
+            if chi is None:
+                issues.append(
+                    "chi-square: bootstrap statistic unavailable for this sample"
+                )
             gof_values = {
-                "ks_statistic": ks.statistic_value,
-                "ks_p_value": ks.p_value,
-                "ad_statistic": ad.statistic_value,
-                "ad_p_value": ad.p_value,
-                "chi2_statistic": chi.statistic_value,
-                "chi2_p_value": chi.p_value,
-                "chi2_df": chi.degrees_of_freedom,
-                "chi2_n_bins": chi.n_bins,
-                "chi2_low_expected_count": chi.low_expected_count,
-                "n_successful": ks.n_successful,
-                "n_failed": ks.n_failed,
+                "ks_statistic": (
+                    ks.statistic_value if ks is not None else None
+                ),
+                "ks_p_value": ks.p_value if ks is not None else None,
+                "ad_statistic": (
+                    ad.statistic_value if ad is not None else None
+                ),
+                "ad_p_value": ad.p_value if ad is not None else None,
+                "chi2_statistic": (
+                    chi.statistic_value if chi is not None else None
+                ),
+                "chi2_p_value": chi.p_value if chi is not None else None,
+                "chi2_df": (
+                    chi.degrees_of_freedom if chi is not None else None
+                ),
+                "chi2_n_bins": chi.n_bins if chi is not None else None,
+                "chi2_low_expected_count": (
+                    chi.low_expected_count if chi is not None else None
+                ),
+                "n_successful": primary.n_successful,
+                "n_failed": primary.n_failed,
+                "n_skipped": primary.n_skipped,
             }
         except calculation_errors as exc:
             # Keep whatever raw statistics can still be evaluated; p-values
@@ -225,7 +248,8 @@ def _family_evidence(task: tuple[Any, ...]) -> dict[str, Any]:
                 "chi2_n_bins": raw["chi2_n_bins"],
                 "chi2_low_expected_count": raw["chi2_low_expected_count"],
                 "n_successful": 0,
-                "n_failed": n_bootstrap,
+                "n_failed": 0,
+                "n_skipped": n_bootstrap,
             }
             issues.append(f"bootstrap goodness-of-fit unavailable: {exc}")
             issues.extend(raw_issues)

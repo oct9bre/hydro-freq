@@ -178,7 +178,10 @@ Hydro-Freq therefore:
 That count gives the p-value. Random seed and replicate count are always
 explicit, so results are reproducible. All three statistics share one set of
 refits, so adding chi-square does not change the KS/AD numbers or triple the
-work.
+work. Replicate accounting is explicit: `n_failed` counts attempted refits or
+statistics that failed, `n_skipped` counts replicates not attempted after an
+early stop made the 90% success threshold unreachable, and
+`n_successful + n_failed + n_skipped == n_bootstrap`.
 
 Chi-square compares counts in bins rather than sorted values. Hydro-Freq uses
 **equal-probability bins**: the inner edges are fitted quantiles `F⁻¹(j/k)`, so
@@ -187,6 +190,9 @@ bins, reduced only for short samples; `--n-bins` sets it explicitly and invalid
 requests are rejected. Its degrees of freedom are `k − 1 − n_parameters`, but
 the reported p-value is the bootstrap one, not the textbook chi-square table
 value. Short samples set `low_expected_count=True` because `n/k < 5`.
+The three statistics are evaluated independently: when chi-square bins cannot
+be formed on a short sample, calibrated KS and Anderson-Darling results are
+still reported and the chi-square fields remain missing.
 
 ### Confidence intervals the same way
 
@@ -234,7 +240,7 @@ print(gev_fit.loc, gev_fit.scale, gev_fit.shape)
 gof = goodness_of_fit(ams, fit, n_bootstrap=100, random_state=0)
 for name, result in gof.items():
     print(name, result.statistic_value, result.p_value,
-          result.n_successful, result.n_failed)
+          result.n_successful, result.n_failed, result.n_skipped)
 
 ci = bootstrap_quantile_intervals(fit, [10, 100],
                                   confidence_level=0.9,
@@ -246,8 +252,8 @@ Verified output:
 
 ```text
 141.8021 18.1451 -0.1207
-ks 0.1123 1.000 100 0
-anderson_darling 0.1244 1.000 100 0
+ks 0.1123 1.000 100 0 0
+anderson_darling 0.1244 1.000 100 0 0
 [156.34 177.67] [202.74 265.19]
 ```
 
@@ -305,6 +311,7 @@ with other analysis options is an error, so settings cannot be silently changed.
   `loc`/`scale` everywhere.
 - **Empirical vs fitted probabilities** — `plotting_positions.py` uses ranks
   only; `analysis.py` uses the fitted curve. They are not interchangeable.
+  Tied observations share their average rank and plotting position.
 - **`xi` vs SciPy `c`** — our `xi` is SciPy's `c` with the sign flipped.
 - **Why not just use `scipy.stats.kstest`?** — because the parameters were
   fitted from the same sample, so its p-value is not calibrated.
@@ -335,7 +342,7 @@ with other analysis options is an error, so settings cannot be silently changed.
 | shared layering | `tests/test_layering.py` |
 
 <!-- BEGIN GENERATED FACTS -->
-The full suite is `python3 -m pytest` (662 tests at the
+The full suite is `python3 -m pytest` (721 tests at the
 time of writing, including the twelve tutorial notebooks). Verified
 reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 <!-- END GENERATED FACTS -->

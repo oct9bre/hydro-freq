@@ -92,15 +92,20 @@ def method_of_moments(values: Sequence[Any]) -> GumbelFit:
     moments (``ddof=0``) are a different convention and are not used here.
     """
     x = validate_ams(values)
-    mean = float(np.mean(x))
-    s = float(np.std(x, ddof=1))
-    scale = s * np.sqrt(6.0) / np.pi
+    with np.errstate(over="ignore", invalid="ignore"):
+        mean = float(np.mean(x))
+        s = float(np.std(x, ddof=1))
+        scale = s * np.sqrt(6.0) / np.pi
     if not scale > 0:
         raise ValueError(
             "Method of moments produced a non-positive scale; constant samples "
             "cannot be fitted with this estimator."
         )
     loc = mean - EULER_GAMMA * scale
+    try:
+        loc, scale = validate_parameters(loc, scale)
+    except ValueError as exc:
+        raise ValueError(f"Gumbel MoM produced non-finite parameters: {exc}") from exc
     return GumbelFit(loc=loc, scale=scale, method="mom", sample_size=x.size)
 
 
@@ -137,10 +142,15 @@ def maximum_likelihood(values: Sequence[Any]) -> GumbelFit:
     )
     if not result.success:
         raise RuntimeError(f"MLE optimiser failed: {result.message}")
+    if not np.all(np.isfinite(result.x)) or not np.isfinite(result.fun):
+        raise RuntimeError("MLE optimiser returned non-finite parameters.")
 
     loc = float(result.x[0])
     scale = float(np.exp(result.x[1]))
     validate_parameters(loc, scale)
+    likelihood = _log_likelihood_array(x, loc, scale)
+    if not np.isfinite(likelihood):
+        raise RuntimeError("MLE produced a non-finite log-likelihood.")
     return GumbelFit(
         loc=loc,
         scale=scale,
@@ -148,7 +158,7 @@ def maximum_likelihood(values: Sequence[Any]) -> GumbelFit:
         sample_size=x.size,
         converged=bool(result.success),
         optimiser_message=str(result.message),
-        log_likelihood=_log_likelihood_array(x, loc, scale),
+        log_likelihood=likelihood,
     )
 
 
@@ -162,14 +172,19 @@ def probability_weighted_moments(values: Sequence[Any]) -> GumbelFit:
     x = validate_ams(values)
     x_sorted = np.sort(x)
     j = np.arange(x.size, dtype=float)
-    b0 = float(np.mean(x_sorted))
-    b1 = float(np.mean((j / (x.size - 1)) * x_sorted))
-    scale = (2.0 * b1 - b0) / LN2
+    with np.errstate(over="ignore", invalid="ignore"):
+        b0 = float(np.mean(x_sorted))
+        b1 = float(np.mean((j / (x.size - 1)) * x_sorted))
+        scale = (2.0 * b1 - b0) / LN2
     if not scale > 0 or not np.isfinite(scale):
         raise ValueError(
             "PWM produced a non-positive or non-finite scale; check the sample."
         )
     loc = b0 - EULER_GAMMA * scale
+    try:
+        loc, scale = validate_parameters(loc, scale)
+    except ValueError as exc:
+        raise ValueError(f"Gumbel PWM produced non-finite parameters: {exc}") from exc
     return GumbelFit(loc=loc, scale=scale, method="pwm", sample_size=x.size)
 
 

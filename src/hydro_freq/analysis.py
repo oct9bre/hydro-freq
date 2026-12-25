@@ -31,11 +31,21 @@ ZERO_TOLERANCE = 1e-14
 
 
 def non_exceedance_probability(return_period: float) -> float:
-    """Return ``q = 1 - 1/T`` for a single finite return period ``T > 1``."""
+    """Return ``q = 1 - 1/T`` for a single finite return period ``T > 1``.
+
+    Return periods so large that ``q`` rounds to exactly ``1.0`` in float64 are
+    rejected rather than returning an invalid probability.
+    """
     t = np.asarray(return_period, dtype=float)
     if t.ndim != 0 or not np.isfinite(t) or t <= 1.0:
         raise ValueError("return period must be a finite scalar greater than 1.")
-    return float(1.0 - 1.0 / float(t))
+    q = float(1.0 - 1.0 / float(t))
+    if not (0.0 < q < 1.0):
+        raise ValueError(
+            f"return period T={float(t):.6g} is too large to represent "
+            "q = 1 - 1/T strictly between 0 and 1 in float64."
+        )
+    return q
 
 
 def validate_return_periods(
@@ -52,17 +62,50 @@ def validate_return_periods(
         raise ValueError("return_periods must be a non-empty 1-D sequence.")
     if not np.all(np.isfinite(values)) or not np.all(values > 1.0):
         raise ValueError("every return period must be finite and greater than 1.")
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        q = 1.0 - 1.0 / values
+    bad = values[~((q > 0.0) & (q < 1.0))]
+    if bad.size:
+        raise ValueError(
+            "return period(s) too large to represent q = 1 - 1/T strictly "
+            f"between 0 and 1 in float64: {bad.tolist()}"
+        )
     return values
+
+
+def _representable_probabilities(periods: np.ndarray) -> np.ndarray:
+    """Return ``q = 1 - 1/T`` and reject unrepresentable endpoints."""
+    exceedance = 1.0 / periods
+    q = 1.0 - exceedance
+    bad = periods[~((q > 0.0) & (q < 1.0))]
+    if bad.size:
+        raise ValueError(
+            "return period(s) too large to represent q = 1 - 1/T strictly "
+            f"between 0 and 1 in float64: {bad.tolist()}"
+        )
+    return q
 
 
 def reduced_variates(periods: np.ndarray, fit: Fit) -> np.ndarray:
     """Reduced variates for validated return periods under ``fit``'s distribution.
 
-    Extreme-value families use the closed form based on ``-log1p(-1/T)``;
-    other families derive the reduced variate from their quantile function.
-    Log families use log-space z-scores rather than ``(quantile - loc) / scale``.
+    Extreme-value families use the closed form based on
+    ``-log1p(-1/T)``, avoiding loss of precision when forming
+    ``q = 1 - 1/T``.  Other families derive the reduced variate from their
+    quantile function.  Log families use log-space z-scores rather than
+    ``(quantile - loc) / scale``.
     """
-    q = 1.0 - 1.0 / periods
+    values = validate_return_periods(periods)
+    if fit.family in {"gumbel", "gev"}:
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            y = -np.log1p(-1.0 / values)
+            xi = float(fit.shape)
+            if abs(xi) < 1e-14:
+                result = -np.log(y)
+            else:
+                result = np.expm1(-xi * np.log(y)) / xi
+        return np.asarray(result, dtype=float)
+    q = _representable_probabilities(values)
     return distributions.reduced_variates(q, fit)
 
 
@@ -75,6 +118,7 @@ def return_period_table(
     Rows are sorted by increasing return period.  The stable ``log1p`` form is
     used for ``q = 1 - 1/T``.  Quantiles must be non-decreasing as ``T``
     increases; a violation raises an error rather than being reported silently.
+    Non-finite reduced variates or quantiles also raise an error.
 
     Parameters
     ----------
@@ -91,11 +135,18 @@ def return_period_table(
         ``reduced_variate``, ``quantile``.
     """
     periods = np.sort(validate_return_periods(return_periods))
-    exceedance = 1.0 / periods
-    q = 1.0 - exceedance
+    q = _representable_probabilities(periods)
     reduced = reduced_variates(periods, fit)
     quantiles = distributions.quantiles(q, fit)
 
+    if not np.all(np.isfinite(reduced)):
+        raise RuntimeError(
+            "reduced variates are not finite for the requested return periods."
+        )
+    if not np.all(np.isfinite(quantiles)):
+        raise RuntimeError(
+            "quantiles are not finite for the requested return periods."
+        )
     if np.any(np.diff(quantiles) < 0.0):
         raise RuntimeError("quantiles are not non-decreasing in return period.")
 

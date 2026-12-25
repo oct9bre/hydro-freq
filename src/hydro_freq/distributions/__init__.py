@@ -13,6 +13,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from . import gamma, gev, gumbel, lognormal, lognormal3, logpearson3, normal, pearson3
+from .base import validate_probabilities
 
 _FAMILIES: dict[str, Any] = {
     "gumbel": gumbel,
@@ -109,14 +110,19 @@ def rvs(rng: np.random.Generator, fit: Any, size: int) -> np.ndarray:
 
 
 def reduced_variates(q: ArrayLike, fit: Any) -> np.ndarray:
-    """Reduced variates for probabilities ``q`` under a fitted distribution."""
-    q_arr = np.asarray(q, dtype=float)
+    """Reduced variates for probabilities ``q`` under a fitted distribution.
+
+    Probabilities must satisfy ``0 < q < 1`` for every family.
+    """
+    q_arr, _ = validate_probabilities(q)
     if fit.family in {"gumbel", "gev"}:
-        y = -np.log(q_arr)
-        xi = float(fit.shape)
-        if abs(xi) < 1e-14:
-            return -np.log(y)
-        return (y ** (-xi) - 1.0) / xi
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            log_q = np.where(q_arr > 0.5, np.log1p(q_arr - 1.0), np.log(q_arr))
+            y = -log_q
+            xi = float(fit.shape)
+            if abs(xi) < 1e-14:
+                return np.asarray(-np.log(y), dtype=float)
+            return np.asarray(np.expm1(-xi * np.log(y)) / xi, dtype=float)
     quantiles = np.asarray(ppf(q_arr, fit.loc, fit.scale, fit.shape, family=fit.family))
     if fit.family == "lognormal":
         return (np.log(quantiles) - np.log(fit.scale)) / fit.shape

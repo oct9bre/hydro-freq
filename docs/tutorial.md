@@ -280,9 +280,9 @@ python3 -m hydro_freq.cli tutorial.csv --value-column flow \
 
 ```text
 Goodness of fit (bootstrap-calibrated):
-  ks: statistic=0.116888, p=0.983389 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom)
-  anderson_darling: statistic=0.191065, p=0.906977 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom)
-  chi2: statistic=2.6, p=0.986711 (bootstrap n=300, successful=300, failed=0, seed=7, refit=mom, bins=9, df=6, expected<5)
+  ks: statistic=0.116888, p=0.983389 (bootstrap n=300, successful=300, failed=0, skipped=0, seed=7, refit=mom)
+  anderson_darling: statistic=0.191065, p=0.906977 (bootstrap n=300, successful=300, failed=0, skipped=0, seed=7, refit=mom)
+  chi2: statistic=2.6, p=0.986711 (bootstrap n=300, successful=300, failed=0, skipped=0, seed=7, refit=mom, bins=9, df=6, expected<5)
 ```
 
 The high p-values mean the observed distance is *smaller* than almost all
@@ -307,7 +307,7 @@ python3 -m hydro_freq.cli tutorial.csv --value-column flow \
 ```
 
 ```text
-Quantile intervals (parametric bootstrap percentile, 90%, refit=mom, bootstrap n=300, successful=300, failed=0, seed=7):
+Quantile intervals (parametric bootstrap percentile, 90%, refit=mom, bootstrap n=300, successful=300, failed=0, skipped=0, seed=7):
  return_period_years  quantile     lower      upper
                 10.0 53.303229 38.350460  69.138512
                100.0 83.221581 54.938673 112.295524
@@ -375,7 +375,7 @@ print(compare_distributions(ams, estimator="mle")[["family", "aic", "ks_statisti
 gof = goodness_of_fit(ams, fit, n_bootstrap=300, random_state=7, n_bins=5)
 for name, result in gof.items():
     print(name, round(result.statistic_value, 6), round(result.p_value, 6),
-          result.n_successful, result.n_failed)
+          result.n_successful, result.n_failed, result.n_skipped)
     if result.n_bins is not None:
         print("  chi-square bins:", result.n_bins, "df:", result.degrees_of_freedom)
 
@@ -394,8 +394,8 @@ save_plot(plot_frequency_curve(ams, fit), "tutorial_python_plot.png")
    gumbel 86.264902      0.122896
 lognormal 85.903385      0.118623
    normal 87.185160      0.140697
-ks 0.116888 0.983389 300 0
-anderson_darling 0.191065 0.906977 300 0
+ks 0.116888 0.983389 300 0 0
+anderson_darling 0.191065 0.906977 300 0 0
 lower [38.35  54.939] upper [ 69.139 112.296]
 ```
 
@@ -408,7 +408,7 @@ Record these with every analysis you share:
 - return periods requested,
 - plotting-position formula if empirical positions were reported,
 - bootstrap replicate count, random seed, confidence level,
-- successful/failed replicate counts,
+- successful/failed/skipped replicate counts,
 - package version (`python3 -c "import importlib.metadata as m; print(m.version('hydro-freq'))"`).
 
 Randomised results are identical only when the sample, estimator, settings and
@@ -480,7 +480,7 @@ print(result.fingerprint)
 - `examples/gumbel_notebook_example.ipynb` — the same workflow as a notebook.
 
 <!-- BEGIN GENERATED FACTS -->
-Run `python3 -m pytest` at any time: 662 automated tests
+Run `python3 -m pytest` at any time: 721 automated tests
 cover every module used above, including execution of all twelve tutorial
 notebooks. Verified reference values: GEV MLE: loc=43.8002, scale=14.5090, xi=0.255857; T=10/50/100 = 87.95/140.98/171.08 mm; chi-square 3.3188 (df=6, HYFRAN printed 3.32); Gumbel at T=100: MoM 133.19 mm, MLE 122.17 mm.
 Provenance and deliberate differences: `docs/decisions.md`.

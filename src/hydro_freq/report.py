@@ -8,7 +8,7 @@ evaluated at a MoM/PWM estimate.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import asdict, dataclass, field, is_dataclass
 from typing import Any
 
 import numpy as np
@@ -58,6 +58,10 @@ class AnalysisReport:
     quantile_intervals: BootstrapCIResult | None
     distribution_comparison: pd.DataFrame | None
     warnings: list[str]
+    comparison_failures: dict[str, str] = field(default_factory=dict)
+    comparison_statistic_failures: dict[str, dict[str, str]] = field(
+        default_factory=dict
+    )
 
 
 def build_report(
@@ -136,6 +140,38 @@ def build_report(
     if diagnostics_results or quantile_intervals:
         warnings.append(HYFRAN_CAVEAT)
 
+    comparison_failures: dict[str, str] = {}
+    comparison_statistic_failures: dict[str, dict[str, str]] = {}
+    if distribution_comparison is not None:
+        raw_failures = distribution_comparison.attrs.get("failures", {})
+        if isinstance(raw_failures, dict):
+            comparison_failures = {
+                str(family): str(message)
+                for family, message in raw_failures.items()
+            }
+        raw_stat_failures = distribution_comparison.attrs.get(
+            "statistic_failures", {}
+        )
+        if isinstance(raw_stat_failures, dict):
+            comparison_statistic_failures = {
+                str(family): {
+                    str(statistic): str(message)
+                    for statistic, message in details.items()
+                }
+                for family, details in raw_stat_failures.items()
+                if isinstance(details, dict)
+            }
+        for family, message in comparison_failures.items():
+            warnings.append(
+                f"Distribution comparison fit failed for {family}: {message}"
+            )
+        for family, details in comparison_statistic_failures.items():
+            for statistic, message in details.items():
+                warnings.append(
+                    f"Distribution comparison could not compute {statistic} "
+                    f"for {family}: {message}"
+                )
+
     return AnalysisReport(
         dataset={
             "name": data.name,
@@ -160,6 +196,8 @@ def build_report(
         quantile_intervals=quantile_intervals,
         distribution_comparison=distribution_comparison,
         warnings=warnings,
+        comparison_failures=comparison_failures,
+        comparison_statistic_failures=comparison_statistic_failures,
     )
 
 
@@ -196,6 +234,10 @@ def report_to_dict(report: AnalysisReport) -> dict[str, Any]:
         "diagnostics": report.diagnostics,
         "quantile_intervals": report.quantile_intervals,
         "distribution_comparison": report.distribution_comparison,
+        "distribution_comparison_failures": report.comparison_failures,
+        "distribution_comparison_statistic_failures": (
+            report.comparison_statistic_failures
+        ),
         "warnings": report.warnings,
     }
     return _to_jsonable(payload)
@@ -258,7 +300,8 @@ def format_report_text(report: AnalysisReport) -> str:
                 f"  {name}: statistic={result.statistic_value:.6g}, "
                 f"p={result.p_value:.6g} "
                 f"(bootstrap n={result.n_bootstrap}, successful={result.n_successful}, "
-                f"failed={result.n_failed}, seed={result.random_state}, "
+                f"failed={result.n_failed}, skipped={result.n_skipped}, "
+                f"seed={result.random_state}, "
                 f"refit={result.estimator}{extra})"
             )
 
@@ -269,7 +312,8 @@ def format_report_text(report: AnalysisReport) -> str:
             f"Quantile intervals ({interval.method_label}, "
             f"{interval.confidence_level:.0%}, refit={interval.estimator}, "
             f"bootstrap n={interval.n_bootstrap}, successful={interval.n_successful}, "
-            f"failed={interval.n_failed}, seed={interval.random_state}):"
+            f"failed={interval.n_failed}, skipped={interval.n_skipped}, "
+            f"seed={interval.random_state}):"
         )
         table = pd.DataFrame(
             {
@@ -287,6 +331,15 @@ def format_report_text(report: AnalysisReport) -> str:
             "Distribution comparison (AIC/BIC only when the estimator is MLE):"
         )
         lines.append(report.distribution_comparison.to_string(index=False))
+        if report.comparison_failures:
+            lines.append("Comparison fit failures:")
+            for family, message in report.comparison_failures.items():
+                lines.append(f"  {family}: {message}")
+        if report.comparison_statistic_failures:
+            lines.append("Comparison statistic failures:")
+            for family, details in report.comparison_statistic_failures.items():
+                for statistic, message in details.items():
+                    lines.append(f"  {family} {statistic}: {message}")
 
     if report.warnings:
         lines.append("")
@@ -445,14 +498,39 @@ def format_report_polished(
                 (p_text, s.warn(p_text) if p_value < 0.05 else s.strong(p_text)),
             ])
         r.table(["Test", "Statistic", "p"], rows, ["left", "right", "right"])
-        first = next(iter(report.diagnostics.values()))
-        r.blank()
-        r.lines.append(
-            "  " + s.muted(
-                f"bootstrap n={first.n_bootstrap}, successful={first.n_successful}, "
-                f"failed={first.n_failed}, seed={first.random_state}"
+        items = list(report.diagnostics.items())
+        signatures = {
+            (
+                result.n_bootstrap,
+                result.n_successful,
+                result.n_failed,
+                result.n_skipped,
+                result.random_state,
             )
-        )
+            for _, result in items
+        }
+        r.blank()
+        if len(signatures) == 1:
+            first = items[0][1]
+            r.lines.append(
+                "  " + s.muted(
+                    f"bootstrap n={first.n_bootstrap}, "
+                    f"successful={first.n_successful}, failed={first.n_failed}, "
+                    f"skipped={first.n_skipped}, seed={first.random_state}"
+                )
+            )
+        else:
+            for key, result in items:
+                label = _STATISTIC_LABELS.get(key, key)
+                r.lines.append(
+                    "  " + s.muted(
+                        f"{label}: n={result.n_bootstrap}, "
+                        f"successful={result.n_successful}, "
+                        f"failed={result.n_failed}, "
+                        f"skipped={result.n_skipped}, "
+                        f"seed={result.random_state}"
+                    )
+                )
 
     if report.quantile_intervals is not None:
         interval = report.quantile_intervals
@@ -489,7 +567,10 @@ def format_report_polished(
         r.lines.append(
             "  " + s.muted(
                 f"percentile intervals, refit={interval.estimator}, "
-                f"n={interval.n_bootstrap}, seed={interval.random_state}"
+                f"n={interval.n_bootstrap}, "
+                f"successful={interval.n_successful}, "
+                f"failed={interval.n_failed}, skipped={interval.n_skipped}, "
+                f"seed={interval.random_state}"
             )
         )
 
@@ -505,6 +586,12 @@ def format_report_polished(
                 f"{fit['method']}; full table: --verbose"
             )
         )
+        if report.comparison_failures:
+            names = ", ".join(report.comparison_failures)
+            r.lines.append("  " + s.warn(f"fit failures: {names}"))
+        if report.comparison_statistic_failures:
+            names = ", ".join(report.comparison_statistic_failures)
+            r.lines.append("  " + s.warn(f"statistic failures: {names}"))
 
     if report.warnings:
         r.section("Notes")

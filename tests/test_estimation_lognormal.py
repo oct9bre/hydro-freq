@@ -138,3 +138,11 @@ def test_lognormal_reduced_variates_are_log_space_z_scores() -> None:
         ),
         rtol=1e-12,
     )
+
+
+def test_lognormal_validate_shape_rejects_non_finite_values() -> None:
+    from hydro_freq.estimation.lognormal import validate_shape
+
+    for bad in (0.0, -1.0, np.nan, np.inf):
+        with pytest.raises(ValueError, match="non-finite or non-positive"):
+            validate_shape(bad)

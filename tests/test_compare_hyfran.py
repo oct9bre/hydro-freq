@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 import numpy as np
 
 from hydro_freq import compare
@@ -73,3 +75,36 @@ def test_compare_cli_json(tmp_path, capsys) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload["all_within_rounding"] is True
     assert payload["estimator"] == "mle"
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda r: r.pop("ams"), "missing required key"),
+        (lambda r: r.__setitem__("return_periods_years", [1, 2, 3, 4, 5, 6, 7]), "greater than 1"),
+        (lambda r: r.__setitem__("hyfran_quantiles_mm", [1, 2]), "align"),
+        (lambda r: r.__setitem__("return_periods_years", [5, 10, 20, 50, 100, 200, "x"]), "numeric sequences"),
+    ],
+)
+def test_reference_structure_validation(mutate, message: str) -> None:
+    reference = _reference()
+    mutate(reference)
+    with pytest.raises(ValueError, match=message):
+        compare_hyfran_reference(reference)
+
+
+def test_reference_must_be_an_object_and_json_errors_are_clear(tmp_path, capsys) -> None:
+    with pytest.raises(ValueError, match="JSON object"):
+        compare_hyfran_reference([])  # type: ignore[arg-type]
+    bad = tmp_path / "bad.json"
+    bad.write_text("{not json", encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        compare.main(["--reference", str(bad), "--json"])
+    assert excinfo.value.code == 2
+    assert "Malformed HYFRAN reference JSON" in capsys.readouterr().err
+    non_object = tmp_path / "list.json"
+    non_object.write_text("[]", encoding="utf-8")
+    with pytest.raises(SystemExit) as excinfo:
+        compare.main(["--reference", str(non_object), "--json"])
+    assert excinfo.value.code == 2
+    assert "must be a JSON object" in capsys.readouterr().err

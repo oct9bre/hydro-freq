@@ -78,3 +78,48 @@ def test_return_period_quantiles_match_distribution() -> None:
         table["quantile"].to_numpy(),
         ppf(q, fit.loc, fit.scale, fit.shape, family="lognormal3"),
     )
+
+
+def test_lognormal3_mle_falls_back_when_mom_start_is_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hydro_freq.estimation import lognormal3
+
+    def fail_mom(_values: object) -> object:
+        raise ValueError("forced MoM failure")
+
+    monkeypatch.setattr(lognormal3, "method_of_moments", fail_mom)
+    fit = maximum_likelihood(SAMPLE)
+    assert fit.method == "mle"
+    assert fit.converged is True
+    assert np.isfinite([fit.loc, fit.scale, fit.shape]).all()
+    assert fit.loc < float(np.min(SAMPLE))
+    assert fit.log_likelihood is not None and np.isfinite(fit.log_likelihood)
+
+
+def test_lognormal3_mle_validates_optimiser_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hydro_freq.estimation import lognormal3
+
+    def fail_mom(_values: object) -> object:
+        raise ValueError("no MoM start")
+
+    class NonFinite:
+        success = True
+        message = "ok"
+        x = np.array([0.0, np.inf, 0.0])
+        fun = 1.0
+
+    monkeypatch.setattr(lognormal3, "method_of_moments", fail_mom)
+    monkeypatch.setattr(lognormal3, "minimize", lambda *a, **k: NonFinite())
+    with pytest.raises(RuntimeError, match="Log-Normal 3P MLE failed"):
+        maximum_likelihood(SAMPLE)
+
+
+def test_lognormal3_overflowing_moments_raise_clear_error() -> None:
+    sample = np.array([1e308, 1.2e308, 1.4e308])
+    with pytest.raises(ValueError, match="non-finite"):
+        method_of_moments(sample)
+    with pytest.raises(ValueError, match="non-positive|non-finite|L2 moment"):
+        probability_weighted_moments(np.array([-1e308, 1e308, 1.7e308]))

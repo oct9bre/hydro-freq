@@ -400,7 +400,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     project_parser = subcommands.add_parser("project", help="Work with saved projects")
-    project_subs = project_parser.add_subparsers(dest="project_command", metavar="ACTION")
+    project_subs = project_parser.add_subparsers(
+        dest="project_command", metavar="ACTION", required=True
+    )
     run = project_subs.add_parser("run", help="Rerun a saved project")
     run.add_argument("path", help="Project JSON file")
     run.add_argument(
@@ -896,7 +898,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _explain_main(tokens_out, style)
 
         if command == "hyfran":
-            reference = json.loads(args.reference.read_text(encoding="utf-8"))
+            try:
+                reference = json.loads(
+                    args.reference.read_text(encoding="utf-8")
+                )
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"Malformed HYFRAN reference JSON: {exc}"
+                ) from exc
+            if not isinstance(reference, dict):
+                raise ValueError("HYFRAN reference must be a JSON object.")
             result = compare_hyfran_reference(reference, estimator=args.estimator)
             text = (
                 json.dumps(result, indent=2)
@@ -955,12 +966,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     payload["fingerprint"] = project.fingerprint()
                     text = json.dumps(payload, indent=2, sort_keys=True)
                 else:
-                    text = (
+                    lines = [
                         f"Dataset: {project.dataset.name} "
-                        f"(n={project.dataset.active_count})\n"
-                        f"Config: {project.config.to_dict()}\n"
-                        f"Fingerprint: {project.fingerprint()}"
-                    )
+                        f"(n={project.dataset.active_count})",
+                        f"Config: {project.config.to_dict()}",
+                        f"Fingerprint: {project.fingerprint()}",
+                    ]
+                    if project.notes:
+                        lines.append("Notes:")
+                        lines.extend(f"  - {note}" for note in project.notes)
+                    text = "\n".join(lines)
                 _emit(text, args)
                 return 0
             project = load_project(args.path)

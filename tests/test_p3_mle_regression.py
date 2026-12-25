@@ -19,6 +19,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from scipy.stats import skew as sample_skew
 
 from hydro_freq.comparison import COLUMNS, compare_distributions
 from hydro_freq.selection import COLUMNS as SELECTION_COLUMNS, model_selection_report
@@ -54,12 +55,14 @@ def test_mle_reaches_the_interior_maximum(
 
 
 def test_mle_is_not_the_mom_start() -> None:
-    x = flows("ams_penobscot_mock_30yr.csv")
+    x = np.asarray(flows("ams_penobscot_mock_30yr.csv"))
     mle = P.maximum_likelihood(x)
-    mom = P.method_of_moments(x)
-    assert not np.allclose(
-        [mle.loc, mle.scale, mle.shape], [mom.loc, mom.scale, mom.shape]
-    )
+    # The raw MoM fit has support edge inside this sample, so the public MoM
+    # estimator rejects it; MLE still nudges that start inside the support.
+    with pytest.raises(ValueError, match="support"):
+        P.method_of_moments(x)
+    raw_mom = [float(np.mean(x)), float(np.std(x, ddof=0)), float(sample_skew(x, bias=True))]
+    assert not np.allclose([mle.loc, mle.scale, mle.shape], raw_mom)
 
 
 def test_no_interior_maximum_must_raise() -> None:

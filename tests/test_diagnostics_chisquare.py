@@ -137,7 +137,7 @@ def test_bootstrap_pvalue_is_reproducible_and_reports_binning() -> None:
     assert first.degrees_of_freedom == 5 - 1 - FIT.n_parameters
     assert first.expected_count_per_bin == pytest.approx(SAMPLE.size / 5)
     assert first.p_value_method == "parametric bootstrap"
-    assert first.n_successful + first.n_failed == 100
+    assert first.n_successful + first.n_failed + first.n_skipped == 100
     assert 0.0 < first.p_value <= 1.0
 
 
@@ -171,6 +171,7 @@ def test_bootstrap_formula_and_n_bins_pass_through(
     assert result.p_value == pytest.approx((1.0 + 95) / 101.0, rel=1e-14)
     assert result.n_successful == 100
     assert result.n_failed == 10
+    assert result.n_skipped == 0
     assert seen == [4] * 101
 
 

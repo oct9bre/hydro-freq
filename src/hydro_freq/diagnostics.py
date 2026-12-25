@@ -214,6 +214,7 @@ class GOFResult:
     expected_count_per_bin: float | None = None
     low_expected_count: bool = False
     p_value_method: str = P_VALUE_METHOD
+    n_skipped: int = 0
 
 
 def _observed_gof(
@@ -293,6 +294,7 @@ def _gof_result_from_refits(
         n_bootstrap=n_bootstrap,
         n_successful=int(statistics_array.size),
         n_failed=int(refits.n_failed + failed_statistics),
+        n_skipped=int(getattr(refits, "n_skipped", 0)),
         random_state=random_state,
         **metadata,
     )
@@ -348,26 +350,51 @@ def goodness_of_fit(
     One set of refits is shared by all statistics.  Because each statistic uses
     the same seed and sample size, this gives exactly the same KS/AD results as
     generating refits separately, without tripling the refit cost.
+
+    Each statistic is evaluated independently.  In particular, a short sample
+    for which chi-square bins cannot be formed still returns calibrated KS and
+    Anderson-Darling results, with ``"chi2"`` omitted rather than failing the
+    whole call.
     """
     validate_bootstrap_settings(n_bootstrap, random_state)
-    prepared = {
-        name: _observed_gof(values, fit, name, n_bins) for name in STATISTICS
-    }
+    calculation_errors = (ValueError, TypeError, RuntimeError, ArithmeticError)
+    prepared: dict[str, tuple[float, dict[str, Any]]] = {}
+    unavailable: list[str] = []
+    for name in STATISTICS:
+        try:
+            prepared[name] = _observed_gof(values, fit, name, n_bins)
+        except calculation_errors as exc:
+            unavailable.append(f"{name}: {exc}")
+    if not prepared:
+        raise ValueError(
+            "No goodness-of-fit statistic could be computed: "
+            + "; ".join(unavailable)
+        )
+
     refits = bootstrap_refits(fit, n_bootstrap, random_state)
     ensure_enough_successes(
         refits.replicates, n_bootstrap, context="bootstrap goodness-of-fit"
     )
-    return {
-        name: _gof_result_from_refits(
-            values,
-            fit,
-            name,
-            refits,
-            n_bootstrap,
-            random_state,
-            n_bins=n_bins,
-            observed=prepared[name][0],
-            metadata=prepared[name][1],
+    results: dict[str, GOFResult] = {}
+    bootstrap_unavailable: list[str] = []
+    for name, (observed, metadata) in prepared.items():
+        try:
+            results[name] = _gof_result_from_refits(
+                values,
+                fit,
+                name,
+                refits,
+                n_bootstrap,
+                random_state,
+                n_bins=n_bins,
+                observed=observed,
+                metadata=metadata,
+            )
+        except calculation_errors as exc:
+            bootstrap_unavailable.append(f"{name}: {exc}")
+    if not results:
+        raise RuntimeError(
+            "No bootstrap goodness-of-fit statistic could be evaluated: "
+            + "; ".join(bootstrap_unavailable)
         )
-        for name in STATISTICS
-    }
+    return results

@@ -178,3 +178,45 @@ def test_sample_support_is_checked_in_both_tail_directions() -> None:
     assert not _support_contains_sample(np.array([3.0]), 5.0, 1.0, 0.5)
     assert _support_contains_sample(np.array([5.0, 6.0]), 5.0, 1.0, -0.5)
     assert not _support_contains_sample(np.array([7.0]), 5.0, 1.0, -0.5)
+
+
+def test_gev_mom_overflowing_moments_raise_clear_error() -> None:
+    with pytest.raises(ValueError, match="non-finite"):
+        method_of_moments(np.array([1e308, 1.2e308, 1.4e308]))
+
+
+def test_gev_mle_uses_deterministic_fallback_when_pwm_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hydro_freq.estimation import gev as gev_module
+
+    def fail_pwm(_values: object) -> object:
+        raise ValueError("forced PWM failure")
+
+    monkeypatch.setattr(gev_module, "probability_weighted_moments", fail_pwm)
+    sample = np.array([32.5, 29.1, 71.9, 37.3, 34.5, 85.9, 44.3, 104.4, 73.6, 68.5])
+    first = maximum_likelihood(sample)
+    second = maximum_likelihood(sample)
+    assert first == second
+    assert first.method == "mle"
+    assert first.converged is True
+    assert np.isfinite(first.loc) and np.isfinite(first.scale) and np.isfinite(first.shape)
+    assert first.scale > 0
+    assert first.log_likelihood is not None and np.isfinite(first.log_likelihood)
+    assert _support_contains_sample(sample, first.loc, first.scale, first.shape)
+
+
+def test_gev_mle_raises_clear_error_when_all_starts_fail(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hydro_freq.estimation import gev as gev_module
+
+    class Failed:
+        success = False
+        message = "did not converge"
+        x = np.array([0.0, 0.0, 0.0])
+        fun = 1e100
+
+    monkeypatch.setattr(gev_module, "minimize", lambda *a, **k: Failed())
+    with pytest.raises(RuntimeError, match="GEV MLE failed"):
+        maximum_likelihood(np.array([10.0, 12.0, 15.0, 18.0, 22.0, 30.0]))

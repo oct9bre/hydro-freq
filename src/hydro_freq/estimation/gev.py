@@ -168,11 +168,16 @@ def method_of_moments(values: Sequence[Any]) -> GEVFit:
     documented here because `ddof=1` is used only by the Gumbel MoM estimator.
     """
     x = validate_ams(values)
-    mean = float(np.mean(x))
-    variance = float(np.mean((x - mean) ** 2))
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        mean = float(np.mean(x))
+        variance = float(np.mean((x - mean) ** 2))
+        observed_skew = float(sample_skew(x, bias=True))
+    if not (np.isfinite(mean) and np.isfinite(variance)):
+        raise ValueError("GEV method of moments produced non-finite moments.")
     if variance <= 0:
         raise ValueError("Method of moments requires a non-constant sample.")
-    observed_skew = float(sample_skew(x, bias=True))
+    if not np.isfinite(observed_skew):
+        raise ValueError("GEV method of moments produced a non-finite skewness.")
 
     low, high = MOM_SHAPE_BOUNDS
     f_low = _population_skewness(low) - observed_skew
@@ -195,41 +200,87 @@ def method_of_moments(values: Sequence[Any]) -> GEVFit:
         v = _gamma(1.0 - 2.0 * xi) - g1**2
         scale = float(np.sqrt(variance * xi**2 / v))
         loc = mean - scale * (g1 - 1.0) / xi
-    if (
-        not np.isfinite(loc)
-        or not np.isfinite(scale)
-        or scale <= 0.0
-        or not _support_contains_sample(x, loc, scale, xi)
-    ):
+    try:
+        loc, scale = validate_parameters(loc, scale)
+    except ValueError as exc:
+        raise ValueError(
+            f"GEV method of moments produced non-finite parameters: {exc}"
+        ) from exc
+    if not np.isfinite(xi):
+        raise ValueError("GEV method of moments produced a non-finite shape.")
+    if not _support_contains_sample(x, loc, scale, xi):
         raise ValueError(
             "GEV method of moments produced a degenerate or support-violating fit."
         )
     return GEVFit(loc=loc, scale=scale, shape=xi, method="mom", sample_size=x.size)
 
 
-def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
-    """Fit GEV by maximum likelihood over ``(loc, log(scale), shape)``.
+_FALLBACK_SHAPES = (-0.25, -0.1, 0.0, 0.1, 0.25)
 
-    Nelder-Mead is used because the feasibility constraint
-    ``1 + xi*(x-loc)/scale > 0`` makes gradient-based optimisers fragile near
-    the boundary.  Infeasible points receive a large finite penalty.  The
-    shape is bounded to (-0.9, 2.0); optimiser failure raises rather than
-    falling back to a different estimator.  Starting values come from PWM.
-    """
-    x = validate_ams(values)
-    start = probability_weighted_moments(x)
+
+def _fallback_mle_starts(x: np.ndarray) -> list[GEVFit]:
+    """Deterministic feasible starts used when PWM cannot start the MLE."""
+    starts: list[GEVFit] = []
+    try:
+        mom = method_of_moments(x)
+    except (ValueError, TypeError, RuntimeError, ArithmeticError):
+        mom = None
+    if mom is not None:
+        starts.append(mom)
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        spread = float(np.std(x, ddof=1))
+    if not np.isfinite(spread) or spread <= 0.0:
+        return starts
+    minimum, maximum = float(np.min(x)), float(np.max(x))
+    mean = float(np.mean(x))
+    for xi in _FALLBACK_SHAPES:
+        scale = spread
+        if xi > 0.0:
+            loc = minimum - scale
+        elif xi < 0.0:
+            loc = maximum + scale
+        else:
+            loc = mean - EULER_GAMMA * scale
+        if not (np.isfinite(loc) and np.isfinite(scale) and scale > 0.0):
+            continue
+        if not _support_contains_sample(x, loc, scale, xi):
+            continue
+        starts.append(
+            GEVFit(
+                loc=loc,
+                scale=scale,
+                shape=xi,
+                method="mle",
+                sample_size=x.size,
+            )
+        )
+    return starts
+
+
+def _maximise_from_start(x: np.ndarray, start: GEVFit) -> GEVFit:
+    """Run Nelder-Mead from one feasible start and validate the result."""
 
     def negative_log_likelihood(theta: np.ndarray) -> float:
-        loc, log_scale, xi = float(theta[0]), float(theta[1]), float(theta[2])
-        if xi <= SHAPE_BOUNDS[0] or xi >= SHAPE_BOUNDS[1]:
+        try:
+            loc = float(theta[0])
+            log_scale = float(theta[1])
+            xi = float(theta[2])
+            if not (np.isfinite(loc) and np.isfinite(log_scale) and np.isfinite(xi)):
+                return 1e100
+            if xi <= SHAPE_BOUNDS[0] or xi >= SHAPE_BOUNDS[1]:
+                return 1e100
+            with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+                scale = float(np.exp(log_scale))
+                if not np.isfinite(scale) or scale <= 0.0:
+                    return 1e100
+                value = _log_likelihood_array(x, loc, scale, xi)
+        except (ValueError, TypeError, RuntimeError, ArithmeticError):
             return 1e100
-        scale = np.exp(log_scale)
-        value = _log_likelihood_array(x, loc, scale, xi)
-        if not np.isfinite(value):
-            return 1e100
-        return -value
+        return -value if np.isfinite(value) else 1e100
 
     initial = np.array([start.loc, np.log(start.scale), start.shape])
+    if not np.all(np.isfinite(initial)):
+        raise RuntimeError("GEV MLE start contains non-finite values.")
     result = minimize(
         negative_log_likelihood,
         x0=initial,
@@ -257,7 +308,10 @@ def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
     xi = float(result.x[2])
     loc, scale = validate_parameters(loc, scale)
     validate_shape(xi)
-    if not (SHAPE_BOUNDS[0] < xi < SHAPE_BOUNDS[1]):
+    shape_margin = 1e-6
+    if not (
+        SHAPE_BOUNDS[0] + shape_margin < xi < SHAPE_BOUNDS[1] - shape_margin
+    ):
         raise RuntimeError(
             f"GEV MLE stopped at the shape bound xi={xi:.6g} "
             f"(allowed open interval {SHAPE_BOUNDS})."
@@ -265,6 +319,16 @@ def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
     if not _support_contains_sample(x, loc, scale, xi):
         raise RuntimeError(
             "GEV MLE produced parameters whose support excludes sample observations."
+        )
+    # A scale many orders below the sample spread is a numerical collapse
+    # onto a support edge, not a usable maximum-likelihood estimate.
+    spread = float(np.ptp(x))
+    scale_floor = max(
+        np.finfo(float).eps * max(1.0, abs(loc)), 1e-8 * spread
+    )
+    if scale <= scale_floor:
+        raise RuntimeError(
+            "GEV MLE collapsed to a degenerate scale relative to the sample."
         )
     loglik = _log_likelihood_array(x, loc, scale, xi)
     if not np.isfinite(loglik):
@@ -281,6 +345,54 @@ def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
     )
 
 
+def maximum_likelihood(values: Sequence[Any]) -> GEVFit:
+    """Fit GEV by maximum likelihood over ``(loc, log(scale), shape)``.
+
+    Nelder-Mead is used because the feasibility constraint
+    ``1 + xi*(x-loc)/scale > 0`` makes gradient-based optimisers fragile near
+    the boundary.  Infeasible points receive a large finite penalty.  The
+    shape is bounded to (-0.9, 2.0); optimiser failure raises rather than
+    falling back to a different estimator.  The primary starting value comes
+    from PWM; if PWM is unavailable or its optimiser run fails, deterministic
+    feasible fallback starts are tried and the best valid result is returned.
+    """
+    x = validate_ams(values)
+    pwm_failure: Exception | None = None
+    pwm_start: GEVFit | None = None
+    try:
+        pwm_start = probability_weighted_moments(x)
+    except (ValueError, TypeError, RuntimeError, ArithmeticError) as exc:
+        pwm_failure = exc
+
+    errors: list[str] = []
+    if pwm_start is not None:
+        try:
+            return _maximise_from_start(x, pwm_start)
+        except (RuntimeError, ValueError) as exc:
+            errors.append(f"PWM start: {exc}")
+            fallback_starts = _fallback_mle_starts(x)
+    else:
+        fallback_starts = _fallback_mle_starts(x)
+
+    best: GEVFit | None = None
+    for start in fallback_starts:
+        try:
+            candidate = _maximise_from_start(x, start)
+        except (RuntimeError, ValueError) as exc:
+            errors.append(f"fallback start: {exc}")
+            continue
+        if best is None or (candidate.log_likelihood or -np.inf) > (
+            best.log_likelihood or -np.inf
+        ):
+            best = candidate
+    if best is not None:
+        return best
+    detail = "; ".join(dict.fromkeys(errors)) or "no feasible starting point"
+    if pwm_failure is not None:
+        detail = f"PWM failed ({pwm_failure}); {detail}"
+    raise RuntimeError(f"GEV MLE failed: {detail}")
+
+
 def probability_weighted_moments(values: Sequence[Any]) -> GEVFit:
     """Fit GEV by the first three L-moments (PWM estimators).
 
@@ -293,14 +405,18 @@ def probability_weighted_moments(values: Sequence[Any]) -> GEVFit:
     x_sorted = np.sort(x)
     n = x.size
     j = np.arange(n, dtype=float)
-    b0 = float(np.mean(x_sorted))
-    b1 = float(np.mean((j / (n - 1.0)) * x_sorted))
-    b2 = float(np.mean((j * (j - 1.0) / ((n - 1.0) * (n - 2.0))) * x_sorted))
-    l1, l2, l3 = b0, 2.0 * b1 - b0, 6.0 * b2 - 6.0 * b1 + b0
-    if l2 <= 0:
-        raise ValueError("GEV PWM requires a positive L2 scale moment.")
-
-    tau3 = l3 / l2
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        b0 = float(np.mean(x_sorted))
+        b1 = float(np.mean((j / (n - 1.0)) * x_sorted))
+        b2 = float(np.mean((j * (j - 1.0) / ((n - 1.0) * (n - 2.0))) * x_sorted))
+        l1, l2, l3 = b0, 2.0 * b1 - b0, 6.0 * b2 - 6.0 * b1 + b0
+        if not (np.isfinite(l1) and np.isfinite(l2) and np.isfinite(l3)):
+            raise ValueError("GEV PWM produced non-finite L-moments.")
+        if l2 <= 0:
+            raise ValueError("GEV PWM requires a positive L2 scale moment.")
+        tau3 = l3 / l2
+    if not np.isfinite(tau3):
+        raise ValueError("GEV PWM produced a non-finite L-skewness.")
     low, high = PWM_SHAPE_BOUNDS
     if not (_l_skewness(low) <= tau3 <= _l_skewness(high)):
         raise ValueError(
@@ -317,12 +433,13 @@ def probability_weighted_moments(values: Sequence[Any]) -> GEVFit:
     else:
         scale = float(l2 * xi / (g1 * (2.0**xi - 1.0)))
         loc = l1 - scale * (g1 - 1.0) / xi
-    if (
-        not np.isfinite(loc)
-        or not np.isfinite(scale)
-        or scale <= 0.0
-        or not _support_contains_sample(x, loc, scale, xi)
-    ):
+    try:
+        loc, scale = validate_parameters(loc, scale)
+    except ValueError as exc:
+        raise ValueError(f"GEV PWM produced non-finite parameters: {exc}") from exc
+    if not np.isfinite(xi):
+        raise ValueError("GEV PWM produced a non-finite shape.")
+    if not _support_contains_sample(x, loc, scale, xi):
         raise ValueError(
             "GEV PWM produced a degenerate or support-violating fit."
         )

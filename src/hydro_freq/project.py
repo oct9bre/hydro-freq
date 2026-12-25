@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import warnings
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -50,6 +51,13 @@ except PackageNotFoundError:  # running from source without installation
     ENGINE_VERSION = "0.1.0+source"
 
 
+def _require_mapping(payload: Any, *, label: str) -> dict[str, Any]:
+    """Require a JSON-style object/mapping for a nested payload."""
+    if not isinstance(payload, dict):
+        raise ValueError(f"{label} must be a JSON object.")
+    return payload
+
+
 def _validate_years(years: Any, n: int) -> np.ndarray:
     arr = np.asarray(years)
     if arr.ndim != 1 or arr.size != n:
@@ -82,9 +90,21 @@ class HydrologicalDataset:
         object.__setattr__(
             self, "years", _validate_years(self.years, self.values.size)
         )
-        if self.active_count <= 0 or self.active_count != self.values.size:
+        for name in ("name", "units", "period", "source"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{name} must be a string or None.")
+        for name in ("imported_count", "active_count"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+                raise TypeError(f"{name} must be an integer.")
+        if not isinstance(self.years_provided, bool):
+            raise TypeError("years_provided must be a boolean.")
+        active_count = int(self.active_count)
+        imported_count = int(self.imported_count)
+        if active_count <= 0 or active_count != self.values.size:
             raise ValueError("active_count must equal the number of observations.")
-        if self.imported_count < self.active_count:
+        if imported_count < active_count:
             raise ValueError("imported_count cannot be less than active_count.")
 
     @property
@@ -136,7 +156,22 @@ class HydrologicalDataset:
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "HydrologicalDataset":
-        return cls(**payload)
+        data = _require_mapping(payload, label="dataset")
+        allowed = {
+            "years", "values", "name", "units", "period", "source",
+            "imported_count", "active_count", "years_provided",
+        }
+        unknown = sorted(set(data) - allowed)
+        if unknown:
+            raise ValueError(f"Unknown dataset keys: {unknown}.")
+        required = {"years", "values", "imported_count", "active_count"}
+        missing = sorted(required - set(data))
+        if missing:
+            raise ValueError(f"Missing dataset keys: {missing}.")
+        try:
+            return cls(**data)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid dataset payload: {exc}") from exc
 
 
 def load_dataset_csv(
@@ -255,9 +290,21 @@ class AnalysisConfig:
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "AnalysisConfig":
-        values = dict(payload)
+        data = _require_mapping(payload, label="config")
+        allowed = {
+            "family", "estimator", "return_periods", "plotting_position",
+            "confidence_level", "n_bootstrap", "random_state",
+            "diagnostics", "intervals", "compare", "n_bins",
+        }
+        unknown = sorted(set(data) - allowed)
+        if unknown:
+            raise ValueError(f"Unknown config keys: {unknown}.")
+        values = dict(data)
         values.setdefault("compare", False)  # older project files
-        return cls(**values)
+        try:
+            return cls(**values)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Invalid config payload: {exc}") from exc
 
 
 @dataclass(frozen=True)
@@ -271,11 +318,21 @@ class Project:
     notes: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
+        if isinstance(self.schema_version, bool) or not isinstance(
+            self.schema_version, int
+        ):
+            raise ValueError("schema_version must be an integer.")
         if self.schema_version != SCHEMA_VERSION:
             raise ValueError(
                 f"Unsupported project schema version {self.schema_version}; "
                 f"expected {SCHEMA_VERSION}."
             )
+        if not isinstance(self.engine_version, str) or not self.engine_version:
+            raise ValueError("engine_version must be a non-empty string.")
+        if not isinstance(self.notes, (list, tuple)) or not all(
+            isinstance(note, str) for note in self.notes
+        ):
+            raise ValueError("notes must be a list of strings.")
 
     def fingerprint(self) -> str:
         """SHA-256 over canonical JSON of the data, settings and engine version."""
@@ -301,21 +358,54 @@ class Project:
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> "Project":
+        data = _require_mapping(payload, label="project")
         expected = {
             "schema_version", "engine_version", "dataset", "config", "notes"
         }
-        unknown = set(payload) - expected
+        unknown = set(data) - expected
         if unknown:
             raise ValueError(f"Unknown project keys: {sorted(unknown)}.")
-        missing = expected - set(payload)
+        missing = expected - set(data)
         if missing:
             raise ValueError(f"Missing project keys: {sorted(missing)}.")
+        schema_version = data["schema_version"]
+        if isinstance(schema_version, bool) or not isinstance(
+            schema_version, (int, np.integer)
+        ):
+            raise ValueError("schema_version must be an integer.")
+        engine_version = data["engine_version"]
+        if not isinstance(engine_version, str) or not engine_version:
+            raise ValueError("engine_version must be a non-empty string.")
+        notes = data["notes"]
+        if not isinstance(notes, list) or not all(
+            isinstance(note, str) for note in notes
+        ):
+            raise ValueError("notes must be a list of strings.")
+        dataset = HydrologicalDataset.from_dict(data["dataset"])
+        config = AnalysisConfig.from_dict(data["config"])
+        saved_version = engine_version
+        if saved_version != ENGINE_VERSION:
+            message = (
+                "Project was saved with engine_version "
+                f"{saved_version!r}, but the running engine is "
+                f"{ENGINE_VERSION!r}; replay uses the running engine and records "
+                "the saved version in notes."
+            )
+            warnings.warn(message, UserWarning, stacklevel=2)
+            notes = [
+                *notes,
+                (
+                    f"Saved with engine_version={saved_version!r}; replayed "
+                    f"with engine_version={ENGINE_VERSION!r}."
+                ),
+            ]
+            engine_version = ENGINE_VERSION
         return cls(
-            schema_version=payload["schema_version"],
-            engine_version=payload["engine_version"],
-            dataset=HydrologicalDataset.from_dict(payload["dataset"]),
-            config=AnalysisConfig.from_dict(payload["config"]),
-            notes=list(payload.get("notes", [])),
+            schema_version=int(schema_version),
+            engine_version=engine_version,
+            dataset=dataset,
+            config=config,
+            notes=notes,
         )
 
 
@@ -393,10 +483,17 @@ def save_project(project: Project, path: str | Path) -> None:
 
 def load_project(path: str | Path) -> Project:
     """Read and validate a project from JSON."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    text = Path(path).read_text(encoding="utf-8")
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Malformed project JSON: {exc}") from exc
     if not isinstance(payload, dict):
         raise ValueError("Project JSON must be an object.")
     try:
         return Project.from_dict(payload)
-    except KeyError as exc:
-        raise ValueError(f"Malformed project JSON: missing key {exc}.") from exc
+    except (ValueError, TypeError) as exc:
+        message = str(exc)
+        if message.startswith("Malformed project JSON:"):
+            raise
+        raise ValueError(f"Malformed project JSON: {message}") from exc

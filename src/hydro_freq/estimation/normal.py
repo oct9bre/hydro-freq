@@ -52,19 +52,33 @@ def log_likelihood(values: Sequence[Any], loc: float, scale: float) -> float:
 def method_of_moments(values: Sequence[Any]) -> NormalFit:
     """Fit Normal by matching the mean and ``ddof=1`` standard deviation."""
     x = validate_ams(values)
-    scale = float(np.std(x, ddof=1))
+    with np.errstate(over="ignore", invalid="ignore"):
+        scale = float(np.std(x, ddof=1))
+        loc = float(np.mean(x))
     if scale <= 0:
         raise ValueError("Normal MoM requires a non-constant sample.")
-    return NormalFit(loc=float(np.mean(x)), scale=scale, method="mom", sample_size=x.size)
+    try:
+        loc, scale = validate_parameters(loc, scale)
+    except ValueError as exc:
+        raise ValueError(f"Normal MoM produced non-finite parameters: {exc}") from exc
+    return NormalFit(loc=loc, scale=scale, method="mom", sample_size=x.size)
 
 
 def maximum_likelihood(values: Sequence[Any]) -> NormalFit:
     """Closed-form Normal MLE (``ddof=0``), matching ``scipy.stats.norm.fit``."""
     x = validate_ams(values)
-    scale = float(np.std(x, ddof=0))
+    with np.errstate(over="ignore", invalid="ignore"):
+        scale = float(np.std(x, ddof=0))
+        loc = float(np.mean(x))
     if scale <= 0:
         raise ValueError("Normal MLE requires a non-constant sample.")
-    loc = float(np.mean(x))
+    try:
+        loc, scale = validate_parameters(loc, scale)
+    except ValueError as exc:
+        raise ValueError(f"Normal MLE produced non-finite parameters: {exc}") from exc
+    likelihood = log_likelihood(x, loc, scale)
+    if not np.isfinite(likelihood):
+        raise ValueError("Normal MLE produced a non-finite log-likelihood.")
     return NormalFit(
         loc=loc,
         scale=scale,
@@ -72,7 +86,7 @@ def maximum_likelihood(values: Sequence[Any]) -> NormalFit:
         sample_size=x.size,
         converged=True,
         optimiser_message="closed-form MLE",
-        log_likelihood=log_likelihood(x, loc, scale),
+        log_likelihood=likelihood,
     )
 
 
@@ -82,12 +96,17 @@ def probability_weighted_moments(values: Sequence[Any]) -> NormalFit:
     x_sorted = np.sort(x)
     n = x.size
     j = np.arange(n, dtype=float)
-    b0 = float(np.mean(x_sorted))
-    b1 = float(np.mean((j / (n - 1.0)) * x_sorted))
-    l2 = 2.0 * b1 - b0
-    scale = l2 * np.sqrt(np.pi)
+    with np.errstate(over="ignore", invalid="ignore"):
+        b0 = float(np.mean(x_sorted))
+        b1 = float(np.mean((j / (n - 1.0)) * x_sorted))
+        l2 = 2.0 * b1 - b0
+        scale = l2 * np.sqrt(np.pi)
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError("Normal PWM produced a non-positive scale.")
+    try:
+        b0, scale = validate_parameters(b0, scale)
+    except ValueError as exc:
+        raise ValueError(f"Normal PWM produced non-finite parameters: {exc}") from exc
     return NormalFit(loc=b0, scale=scale, method="pwm", sample_size=n)
 
 
